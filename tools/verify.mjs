@@ -1,0 +1,122 @@
+#!/usr/bin/env node
+'use strict';
+/* 온기 타자 PC 위젯 — 구조·구문 자체 점검 (Windows 빌드 전 CI 에서도 돈다)
+   · 모든 JS 구문 검사(node --check)
+   · PC 위젯 화면 부품(미니 바·크기 메뉴·업데이트 띠)이 HTML/CSS/JS 에 다 있는지
+   · preload 가 내놓는 다리와 main 이 받는 IPC 이름이 맞는지
+   · 원본(typing-widget-open)의 기능이 그대로 들어왔는지 (문장 130개, 저장 열쇠 등)
+   · electron-updater·GitHub Releases 배포 설정이 준비됐는지
+*/
+
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+
+const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+let fail = 0;
+const ok = (cond, msg) => {
+  console.log((cond ? 'PASS ' : 'FAIL ') + msg);
+  if (!cond) fail++;
+};
+const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
+const exists = (p) => fs.existsSync(path.join(ROOT, p));
+
+/* ── 1. 구문 ───────────────────────────────────────────────────────── */
+const jsFiles = ['electron/main.js', 'electron/preload.js', 'app/app.js', 'app/data.js', 'app/audio.js'];
+for (const f of jsFiles) {
+  const r = spawnSync(process.execPath, ['--check', path.join(ROOT, f)], { encoding: 'utf8' });
+  ok(r.status === 0, '구문 ' + f + (r.status ? '\n' + r.stderr : ''));
+}
+
+/* ── 2. 파일 ───────────────────────────────────────────────────────── */
+['app/index.html', 'app/styles.css', 'app/app.js', 'app/data.js', 'app/audio.js',
+  'app/icons/icon-192.png', 'app/icons/icon-512.png',
+  'build/icon.png', 'build/icon.ico', 'build/tray.png',
+  'package.json', '.github/workflows/release.yml', 'README.md']
+  .forEach((f) => ok(exists(f), '파일 ' + f));
+
+/* ── 3. HTML 부품 ──────────────────────────────────────────────────── */
+const html = read('app/index.html');
+['id="miniBar"', 'id="btnMini"', 'id="btnSize"', 'id="sizePop"', 'id="mbEarn"', 'id="mbTyped"',
+  'id="updateBanner"', 'id="pcBlock"', 'id="pcSizeSeg"', 'id="pcUpdateCheck"', 'id="wideSide"',
+  'data-preset="mini"', 'data-preset="standard"', 'data-preset="wide"']
+  .forEach((s) => ok(html.includes(s), 'HTML ' + s));
+
+const css = read('app/styles.css');
+['.mini-bar', 'body.is-mini', '.size-pop', '.update-banner', '.wide-side', '-webkit-app-region: drag']
+  .forEach((s) => ok(css.includes(s), 'CSS ' + s));
+
+/* ── 4. 화면 쪽 PC 위젯 코드 ──────────────────────────────────────── */
+const appJs = read('app/app.js');
+['function updateMiniBar', 'function applyWidgetPreset', 'function chooseWidgetPreset',
+  'function renderUpdate', 'function renderWideSide', 'DESKTOP.onPreset', 'DESKTOP.onUpdate']
+  .forEach((s) => ok(appJs.includes(s), 'app.js ' + s));
+ok(/const APP_VERSION = '2\.4\.0'/.test(appJs), 'app.js 내용 버전 2.4.0 (웹과 같은 내용)');
+ok(appJs.includes("const KEY = 'studytype_open_v2_k91f'"), '저장 열쇠 분리 유지');
+ok(!appJs.includes('typing-widget-open'), '원본 폴더를 직접 참조하지 않음');
+
+/* ── 5. preload ↔ main IPC 이름 ───────────────────────────────────── */
+const preload = read('electron/preload.js');
+const mainJs = read('electron/main.js');
+const channels = [...preload.matchAll(/ipcRenderer\.(?:invoke|send)\('([^']+)'/g)].map((m) => m[1]);
+ok(channels.length >= 15, 'preload 다리 ' + channels.length + '개');
+for (const ch of [...new Set(channels)]) {
+  const received = new RegExp("(?:handle|on)\\('" + ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + "'");
+  ok(received.test(mainJs), 'main 이 받는 채널 ' + ch);
+}
+for (const ev of ['pin-changed', 'widget:preset', 'update:status', 'win:focused']) {
+  ok(preload.includes("'" + ev + "'") && mainJs.includes("'" + ev + "'"), '이벤트 ' + ev);
+}
+
+/* ── 6. Electron 창 조건 ──────────────────────────────────────────── */
+ok(/MIN_W = 340/.test(mainJs) && /MIN_H = 420/.test(mainJs), '최소 크기 340×420');
+ok(/standard: \{ width: 460, height: 680/.test(mainJs), '표준 460×680');
+ok(/wide: \{ width: 820, height: 620/.test(mainJs), '넓게 820×620');
+ok(/mini: \{ width: 380, height: 64/.test(mainJs), '미니 380×64');
+ok(/resizable: !startMini/.test(mainJs) && /setResizable\(true\)/.test(mainJs), '리사이즈 가능(미니일 때만 잠금)');
+ok(/setResizable\(false\)/.test(mainJs), '미니에서는 테두리 리사이즈 잠금');
+ok(/F5/.test(mainJs) && /key\.toLowerCase\(\) === 'r'/.test(mainJs), 'F5 / Ctrl+R 새로고침');
+ok(/setAlwaysOnTop/.test(mainJs), '항상 위');
+ok(/window-state\.json/.test(mainJs) && /saveState/.test(mainJs), '창 크기·위치 저장/복원');
+ok(/requestSingleInstanceLock/.test(mainJs), '한 번만 실행');
+ok(!/nodeIntegration: true/.test(mainJs) && /contextIsolation: true/.test(mainJs), '보안 설정(contextIsolation)');
+
+/* ── 7. 자동 업데이트 ─────────────────────────────────────────────── */
+const pkg = JSON.parse(read('package.json'));
+ok(pkg.version === '1.0.0', '앱 버전 1.0.0');
+ok(pkg.productName === '온기 타자' && pkg.build.productName === '온기 타자', '제품명 온기 타자');
+ok(pkg.build.publish[0].repo === 'warmtype-pc', '저장소 이름 warmtype-pc');
+ok(html.includes('온기 타자') && !html.includes('StudyType'), '화면 브랜드 온기 타자');
+ok(pkg.main === 'electron/main.js', 'main 진입점');
+ok(!!pkg.dependencies['electron-updater'], 'electron-updater 의존성');
+ok(pkg.build.files.includes('app/**/*') && pkg.build.files.includes('electron/**/*'), '빌드 파일 목록');
+ok(pkg.build.publish[0].provider === 'github', 'GitHub Releases 배포 설정');
+ok(pkg.build.win.target.some((t) => t.target === 'nsis'), 'NSIS 설치본(자동 업데이트용)');
+ok(pkg.build.win.target.some((t) => t.target === 'portable'), '포터블 exe');
+ok(pkg.build.nsis.deleteAppDataOnUninstall === false, '삭제해도 내 기록은 남김');
+ok(mainJs.includes("require('electron-updater')"), 'main 에서 electron-updater 사용');
+ok(/autoDownload = false/.test(mainJs) && /quitAndInstall/.test(mainJs), '내려받기·설치 흐름');
+const wf = read('.github/workflows/release.yml');
+ok(/--publish always/.test(wf) && /GH_TOKEN/.test(wf), 'release.yml 이 릴리스에 올림');
+ok(/tags: \['v\*'\]/.test(wf), 'v* 태그로 릴리스');
+
+/* ── 8. 원본 기능 보존 (데이터 130문장) ───────────────────────────── */
+const ctx = { window: {} };
+vm.runInNewContext(read('app/data.js'), ctx);
+const D = ctx.window.TW_DATA;
+ok(!!D && Array.isArray(D.QUOTES), 'data.js QUOTES 있음');
+ok(D.QUOTES.length === 130, '문장·명언 ' + D.QUOTES.length + '개 (130)');
+ok(D.DAILY_WORDS.length >= 100, '일상 단어 ' + D.DAILY_WORDS.length + '개');
+ok(Array.isArray(D.SAMPLE_WORDS) && D.SAMPLE_WORDS.length > 0, '예시 용어 있음');
+
+/* 복사본은 원본과 독립: 원본 폴더의 .git 이나 절대 경로를 들고 있지 않다
+   (원본 typing-widget-open 은 웹 배포 쪽에서 따로 고치는 폴더라 이 검사에서 건드리지 않는다) */
+ok(!exists('app/.git') && !exists('app/.nojekyll'), '복사본에 원본 저장소 흔적 없음');
+ok(!appJs.includes('/workspace/typing-widget-open'), '복사본이 원본 경로를 참조하지 않음');
+
+if (fail) {
+  console.error('\n' + fail + ' FAIL');
+  process.exit(1);
+}
+console.log('\n온기 타자 PC 위젯 점검 ALL PASS');

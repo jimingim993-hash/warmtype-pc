@@ -1,0 +1,81 @@
+{
+  "name": "warmtype-pc",
+  "productName": "온기 타자",
+  "version": "1.0.0",
+  "description": "온기 타자 (WarmType) — 집중과 힐링, 한글 타자 연습. 크기를 내 마음대로 바꾸는 데스크톱 타자 위젯",
+  "main": "electron/main.js",
+  "author": "김지민",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis portable --publish never",
+    "pack": "electron-builder --dir",
+    "publish:win": "electron-builder --win nsis --publish always",
+    "qa": "node tools/verify.mjs && node tools/test-main.mjs"
+  },
+  "dependencies": {
+    "electron-updater": "^6.3.9"
+  },
+  "devDependencies": {
+    "electron": "^32.2.7",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "studio.ondocha.warmtype",
+    "productName": "온기 타자",
+    "copyright": "© 2026 김지민 · 온도차 스튜디오",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "electron/**/*",
+      "app/**/*",
+      "build/icon.png",
+      "build/icon.ico",
+      "build/tray.png",
+      "package.json"
+    ],
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "jimingim993-hash",
+        "repo": "warmtype-pc"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "artifactName": "WarmType-${version}-${arch}.${ext}"
+    },
+    "portable": {
+      "artifactName": "WarmType-${version}-portable.${ext}",
+      "requestExecutionLevel": "user"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "온기 타자",
+      "artifactName": "WarmType-Setup-${version}.${ext}",
+      "deleteAppDataOnUninstall": false
+    },
+    "executableName": "WarmType"
+  }
+}
