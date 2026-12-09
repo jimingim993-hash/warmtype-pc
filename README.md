@@ -7,7 +7,9 @@
 PC 위젯에 필요한 창 크기·항상 위·자동 업데이트를 더했습니다.
 
 - 웹(무료 체험): <https://jimingim993-hash.github.io/typing-widget-open/>
-- PC 위젯(유료 판매용): 이 폴더 (`work/studytype-pc/`)
+- PC 위젯 내려받기: <https://github.com/jimingim993-hash/warmtype-pc/releases/tag/v1.0.0>
+  - `WarmType-Setup-1.0.0.exe` 설치본(자동 업데이트 대상) · `WarmType-1.0.0-portable.exe` 포터블
+- 저장소: <https://github.com/jimingim993-hash/warmtype-pc> (public — 자동 업데이트가 릴리스를 읽어야 해서 공개)
 
 ## 창 크기 (핵심)
 
@@ -80,11 +82,13 @@ npm run dist
 # dist/latest.yml                     (업데이트 정보)
 ```
 
+새 버전을 낼 때는 `package.json` 의 `version` 을 올리고 같은 이름의 태그(예: `v1.0.1`)를 밀면
+Actions 가 빌드해 Releases 에 **바로 공개**합니다(`publish.releaseType: release`).
+
 ## GitHub Releases 자동 업데이트 준비
 
-1. GitHub 에 저장소를 만듭니다 — `jimingim993-hash/warmtype-pc`
-   (`package.json > build.publish` 와 이름을 맞춰 주세요. 다른 이름이면 그쪽도 같이 바꿉니다.)
-2. 처음 한 번 `git push` 후, `v1.0.0` 태그를 밀면 `.github/workflows/release.yml` 이
+1. GitHub 저장소: `jimingim993-hash/warmtype-pc` (만들어 둠, `package.json > build.publish` 와 이름 일치)
+2. `v1.0.0` 태그를 밀면 `.github/workflows/release.yml` 이
    Windows 러너에서 NSIS + 포터블을 만들어 Releases 에 올리고 `latest.yml` 을 함께 게시합니다.
 3. 설치본 사용자는 앱을 켤 때 자동으로 새 버전을 확인합니다.
 
@@ -110,7 +114,8 @@ python3 tools/qa-live.py     # 440×660 / 820×600 / 360×560 / 340×420 / 미�
 
 ## 아직 하지 않은 일 (대표 컨펌 후)
 
-- GitHub 저장소 생성·푸시, `v1.0.0` 릴리스, 실제 `.exe` 빌드
+- ~~GitHub 저장소 생성·푸시, `v1.0.0` 릴리스, 실제 `.exe` 빌드~~ → 2026-12-09 완료
+  (`.github/workflows/release.yml` 이 Windows 러너에서 NSIS + 포터블을 만들어 Releases 에 올립니다)
 - 크몽 상품 등록(가격·상품 설명·스크린샷)
 - Windows 실기기에서 설치·자동 업데이트 확인
 

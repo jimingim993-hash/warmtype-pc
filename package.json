@@ -41,7 +41,8 @@
       {
         "provider": "github",
         "owner": "jimingim993-hash",
-        "repo": "warmtype-pc"
+        "repo": "warmtype-pc",
+        "releaseType": "release"
       }
     ],
     "win": {
