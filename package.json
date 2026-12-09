@@ -1,7 +1,7 @@
 {
   "name": "warmtype-pc",
   "productName": "온기 타자",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "온기 타자 (WarmType) — 집중과 힐링, 한글 타자 연습. 크기를 내 마음대로 바꾸는 데스크톱 타자 위젯",
   "main": "electron/main.js",
   "author": "김지민",
@@ -9,6 +9,7 @@
   "private": true,
   "scripts": {
     "start": "electron .",
+    "verify": "node tools/verify.mjs",
     "dist": "electron-builder --win nsis portable --publish never",
     "pack": "electron-builder --dir",
     "publish:win": "electron-builder --win nsis --publish always",

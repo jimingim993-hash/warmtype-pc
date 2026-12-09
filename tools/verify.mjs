@@ -54,7 +54,9 @@ const appJs = read('app/app.js');
 ['function updateMiniBar', 'function applyWidgetPreset', 'function chooseWidgetPreset',
   'function renderUpdate', 'function renderWideSide', 'DESKTOP.onPreset', 'DESKTOP.onUpdate']
   .forEach((s) => ok(appJs.includes(s), 'app.js ' + s));
-ok(/const APP_VERSION = '2\.4\.0'/.test(appJs), 'app.js 내용 버전 2.4.0 (웹과 같은 내용)');
+ok(/const APP_VERSION = '1\.0\.1'/.test(appJs), 'app.js 버전 1.0.1 (package.json과 같음)');
+ok(/function seededShuffle/.test(appJs) && /seededShuffle\(mine, day \+ ':mine'\)/.test(appJs), '내 문장 날짜별 셔플(seeded Fisher-Yates)');
+ok(/jumpToQuote\(added\[0\]\)/.test(appJs) && /jumpToQuote\(modal\.quoteId\)/.test(appJs), '담은·고친 문장부터 바로 연습');
 ok(appJs.includes("const KEY = 'studytype_open_v2_k91f'"), '저장 열쇠 분리 유지');
 ok(!appJs.includes('typing-widget-open'), '원본 폴더를 직접 참조하지 않음');
 
@@ -86,7 +88,7 @@ ok(!/nodeIntegration: true/.test(mainJs) && /contextIsolation: true/.test(mainJs
 
 /* ── 7. 자동 업데이트 ─────────────────────────────────────────────── */
 const pkg = JSON.parse(read('package.json'));
-ok(pkg.version === '1.0.0', '앱 버전 1.0.0');
+ok(pkg.version === '1.0.1', '앱 버전 1.0.1');
 ok(pkg.productName === '온기 타자' && pkg.build.productName === '온기 타자', '제품명 온기 타자');
 ok(pkg.build.publish[0].repo === 'warmtype-pc', '저장소 이름 warmtype-pc');
 ok(html.includes('온기 타자') && !html.includes('StudyType'), '화면 브랜드 온기 타자');

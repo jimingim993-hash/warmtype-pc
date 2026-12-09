@@ -8,7 +8,7 @@
   const D = window.TW_DATA;
   const Sfx = window.TW_SFX;
   const DESKTOP = window.typingWidget || null;
-  const APP_VERSION = '2.4.0';
+  const APP_VERSION = '1.0.1';
 
   const $ = function (id) { return document.getElementById(id); };
   const CH = function (t) { return Array.from(String(t)); };
@@ -284,11 +284,14 @@
     const mine = (state.myQuotes || []).map(function (q) {
       return { text: q.text, source: q.source || '내 문장', mine: true, id: q.id, fid: qid(q.text), cat: 'mine', url: q.url || '' };
     });
-    if (filter === 'mine') return mine;
-    if (filter === 'warm') return all.filter(function (q) { return q.cat === 'healing'; });
-    if (filter === 'quote') return all.filter(function (q) { return q.cat !== 'healing'; });
-    if (filter === 'fav') return all.concat(mine).filter(function (q) { return isFav(q.fid); });
-    return all.concat(mine);
+    /* 하루(YYYY-MM-DD)를 씨앗으로 섞습니다. 같은 날에는 순서가 그대로라 이어서 연습하기 좋고,
+       날이 바뀌면 다른 문장부터 시작해서 매일 새롭습니다. (v2.4.1) */
+    const day = dayKey();
+    if (filter === 'mine') return seededShuffle(mine, day + ':mine');
+    if (filter === 'warm') return seededShuffle(all.filter(function (q) { return q.cat === 'healing'; }), day + ':warm');
+    if (filter === 'quote') return seededShuffle(all.filter(function (q) { return q.cat !== 'healing'; }), day + ':quote');
+    if (filter === 'fav') return seededShuffle(all.concat(mine).filter(function (q) { return isFav(q.fid); }), day + ':fav');
+    return seededShuffle(all.concat(mine), day + ':all');
   }
 
   /* 고른 목록이 비었을 때 대신 띄우는 안내 문장 */
@@ -345,6 +348,36 @@
     let h = 0;
     for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) | 0;
     return Math.abs(h);
+  }
+
+  /* 문자열 씨앗으로 0~1 사이 값을 내는 작은 난수 생성기(mulberry32).
+     같은 씨앗이면 언제나 같은 결과가 나오고, 씨앗이 바뀌면 결과도 바뀝니다. */
+  function seededRandom(seedStr) {
+    let h = hashSeed(String(seedStr)) | 0;
+    return function () {
+      h = (h + 0x6D2B79F5) | 0;
+      let t = Math.imul(h ^ (h >>> 15), 1 | h);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  /* 결정론적 셔플(Fisher-Yates) — 원래 목록은 두고 새 배열로 섞어 돌려줍니다 */
+  function seededShuffle(list, seedStr) {
+    const out = list.slice();
+    const rnd = seededRandom(seedStr);
+    for (let i = out.length - 1; i > 0; i--) {
+      const j = Math.floor(rnd() * (i + 1));
+      const t = out[i]; out[i] = out[j]; out[j] = t;
+    }
+    return out;
+  }
+
+  /* 방금 담거나 고친 문장이 섞인 목록 어디에 있든, 그 문장부터 연습하게 자리를 잡아 줍니다 */
+  function jumpToQuote(id) {
+    if (!id) return;
+    const idx = sess.quote.items.findIndex(function (x) { return x.id === id; });
+    if (idx >= 0) { sess.quote.index = idx; loadSentence('quote'); }
   }
 
   function pickDaily(cat) {
@@ -1602,19 +1635,24 @@
       if (rec) { rec.text = list[0]; rec.source = source; rec.url = url; }
       save(true);
       buildQueue('quote', true);
+      jumpToQuote(modal.quoteId);   /* 고친 문장부터 바로 연습 */
       toast('문장을 고쳤어요');
       closeModal();
       return;
     }
 
     state.myQuotes = state.myQuotes || [];
+    const added = [];
     list.forEach(function (t) {
-      state.myQuotes.push({ id: uid('q'), text: t, source: source, url: url });
+      const id = uid('q');
+      added.push(id);
+      state.myQuotes.push({ id: id, text: t, source: source, url: url });
     });
     save(true);
     ui.quoteFilter = 'mine';
     syncSeg($('qFilter'), 'filter', 'mine');
     buildQueue('quote', true);
+    jumpToQuote(added[0]);   /* 방금 담은 첫 문장부터 바로 연습 */
     toast(list.length > 1 ? list.length + '문장을 담았어요' : '내 문장에 담았어요');
     closeModal();
   }
