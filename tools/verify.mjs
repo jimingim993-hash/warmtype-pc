@@ -12,8 +12,10 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
 
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+// Windows 러너(file:///D:/a/...)에서도 경로가 깨지지 않게 fileURLToPath 를 쓴다.
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 let fail = 0;
 const ok = (cond, msg) => {
   console.log((cond ? 'PASS ' : 'FAIL ') + msg);
