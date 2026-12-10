@@ -143,6 +143,13 @@ def main():
         toast = page.evaluate("document.getElementById('toast').textContent")
         ok('정확도' in toast and '정확도 100%' not in toast, '부분 입력 + 엔터: 결과 토스트에 실제 정확도', toast)
 
+        # ── 2-1. 완료 뒤 2.6초 타이머가 문장을 또 넘기지 않는지 ──
+        held = sentence(page)
+        held_n = read_state(page).get('stats', {}).get('sentences', 0)
+        page.wait_for_timeout(2800)
+        ok(sentence(page) == held and read_state(page).get('stats', {}).get('sentences', 0) == held_n,
+           '일찍 완료 → 다음 문장: 2.6초 뒤 저절로 또 넘어가지 않음 (타이머 정리)')
+
         # ── 3. 틀린 글자 + 엔터 ──────────────────────────────────
         target = pick_sentence(page)
         tlen = len(target)
