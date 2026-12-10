@@ -786,10 +786,9 @@
     if (goalHit) { toast('🏅 목표 ' + goal + '타/분 달성!'); Sfx.good(); }
     /* 일찍 넘어가면 완료 띠가 곧바로 다음 문장으로 바뀌므로, 결과는 토스트로 남깁니다 */
     if (early && !goalHit) {
-      /* 두세 글자만 치고 넘어가면 타수가 크게 튀어 보여서, 다섯 글자 이상일 때만 보여 줍니다 */
-      const speedTxt = s.pos >= 5 ? m.cpm + '타/분 · ' : '';
+      /* 짧게 치고 넘어간 판의 타수는 0.4초 바닥값 때문에 크게 튀어 보여서, 토스트에는 넣지 않습니다 */
       toast((complete ? '🌷 문장 완성!' : '다음 문장으로 —') + ' ' + m.elapsed.toFixed(1) + '초 · ' +
-        speedTxt + '정확도 ' + m.acc + '% · 💰 +' + won(pay));
+        '정확도 ' + m.acc + '% · 💰 +' + won(pay));
     }
     updateChrome();
 
