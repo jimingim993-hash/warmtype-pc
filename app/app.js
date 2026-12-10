@@ -772,10 +772,11 @@
     const emoji = m.acc >= 97 ? '🌷' : (m.acc >= 90 ? '🍀' : '🌱');
     const goal = state.settings.goalCpm || 0;
     const goalHit = complete && goal > 0 && m.cpm >= goal;
+    /* 일찍 마친 판은 친 글자 수가 적어 속도 배율을 믿기 어려우므로, 맞힌 글자 × 단가만 */
     const pay = complete
       ? payRound(targetLen * payPerChar() * speedMul(m.cpm)) +
         PAY.sentenceBonus + (goalHit ? PAY.goalBonus : 0)
-      : payRound(s.correct * payPerChar() * speedMul(m.cpm));
+      : payRound(s.correct * payPerChar());
     addEarn(pay);
     $(c.done).hidden = false;
     $(c.done).querySelector('.done-emoji').textContent = goalHit ? '🏅' : emoji;
@@ -785,8 +786,10 @@
     if (goalHit) { toast('🏅 목표 ' + goal + '타/분 달성!'); Sfx.good(); }
     /* 일찍 넘어가면 완료 띠가 곧바로 다음 문장으로 바뀌므로, 결과는 토스트로 남깁니다 */
     if (early && !goalHit) {
+      /* 두세 글자만 치고 넘어가면 타수가 크게 튀어 보여서, 다섯 글자 이상일 때만 보여 줍니다 */
+      const speedTxt = s.pos >= 5 ? m.cpm + '타/분 · ' : '';
       toast((complete ? '🌷 문장 완성!' : '다음 문장으로 —') + ' ' + m.elapsed.toFixed(1) + '초 · ' +
-        m.cpm + '타/분 · 정확도 ' + m.acc + '% · 💰 +' + won(pay));
+        speedTxt + '정확도 ' + m.acc + '% · 💰 +' + won(pay));
     }
     updateChrome();
 
