@@ -58,10 +58,10 @@ ok(/const APP_VERSION = '1\.0\.2'/.test(appJs), 'app.js 버전 1.0.2 (package.js
 ok(/function seededShuffle/.test(appJs) && /seededShuffle\(mine, day \+ ':mine'\)/.test(appJs), '내 문장 날짜별 셔플(seeded Fisher-Yates)');
 /* 엔터로 (덜 쳐도·틀려도) 완료하고 다음 문장 — v1.0.2 */
 ok(/function finishSentence\(kind, opts\)/.test(appJs) && /opts\.early/.test(appJs), '엔터 완료: finishSentence 조기 마침 모드');
-ok(/finishSentence\(kind, \{ early: true \}\);/.test(appJs) && /nextSentence\(kind\);\n      \};/.test(appJs), '엔터 완료: 기록 후 바로 다음 문장');
+ok(/finishSentence\(kind, \{ early: true \}\);\s+nextSentence\(kind\);/.test(appJs), '엔터 완료: 기록 후 바로 다음 문장');
 ok(/if \(val\.length === 0\) return;/.test(appJs), '엔터 완료: 빈 입력은 무시');
 ok(/s\.judged = targetLen;/.test(appJs) && /payRound\(s\.correct \* payPerChar\(\)/.test(appJs), '조기 마침: 안 친 칸은 오답, 원고료는 맞힌 글자만큼');
-ok(/if \(complete\) \{\n      if \(m\.cpm > st\.bestCpm\)/.test(appJs), '조기 마침: 최고 기록은 다 친 판만');
+ok(/if \(complete\) \{\s+if \(m\.cpm > st\.bestCpm\)/.test(appJs), '조기 마침: 최고 기록은 다 친 판만');
 ok(/jumpToQuote\(added\[0\]\)/.test(appJs) && /jumpToQuote\(modal\.quoteId\)/.test(appJs), '담은·고친 문장부터 바로 연습');
 ok(appJs.includes("const KEY = 'studytype_open_v2_k91f'"), '저장 열쇠 분리 유지');
 ok(!appJs.includes('typing-widget-open'), '원본 폴더를 직접 참조하지 않음');
