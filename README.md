@@ -1,15 +1,15 @@
-# 온기 타자 (WarmType) PC 위젯 (v1.0.1)
+# 온기 타자 (WarmType) PC 위젯 (v1.0.2)
 
 > 마음에 온기를 한 문장씩. 하루 몇 분, 타자 연습으로 쉬어 가는 작은 위젯입니다.
 
 집중과 힐링, 한글 타자 연습 — **크기를 내 마음대로 바꾸는 데스크톱 타자 위젯**.
-공용 웹 버전 `온기 타자 v2.4.1`(`typing-widget-open`)의 화면과 기능을 그대로 담고,
+공용 웹 버전 `온기 타자 v2.4.2`(`typing-widget-open`)의 화면과 기능을 그대로 담고,
 PC 위젯에 필요한 창 크기·항상 위·자동 업데이트를 더했습니다.
 
 - 웹(무료 체험): <https://jimingim993-hash.github.io/typing-widget-open/>
-- PC 위젯 내려받기: <https://github.com/jimingim993-hash/warmtype-pc/releases/tag/v1.0.1>
-  - `WarmType-Setup-1.0.1.exe` 설치본(자동 업데이트 대상) · `WarmType-1.0.1-portable.exe` 포터블
-  - 이전 버전: <https://github.com/jimingim993-hash/warmtype-pc/releases/tag/v1.0.0>
+- PC 위젯 내려받기: <https://github.com/jimingim993-hash/warmtype-pc/releases/tag/v1.0.2>
+  - `WarmType-Setup-1.0.2.exe` 설치본(자동 업데이트 대상) · `WarmType-1.0.2-portable.exe` 포터블
+  - 이전 버전: <https://github.com/jimingim993-hash/warmtype-pc/releases/tag/v1.0.1> · <https://github.com/jimingim993-hash/warmtype-pc/releases/tag/v1.0.0>
 - 저장소: <https://github.com/jimingim993-hash/warmtype-pc> (public — 자동 업데이트가 릴리스를 읽어야 해서 공개)
 
 ## 창 크기 (핵심)
@@ -30,6 +30,8 @@ PC 위젯에 필요한 창 크기·항상 위·자동 업데이트를 더했습�
 - **매일 바뀌는 오늘의 추천**: 힐링 문장 + 명언, 날짜(YYYY-MM-DD)를 씨앗으로.
 - **매일 바뀌는 문장 순서**: 내 문장을 비롯한 목록도 날짜를 씨앗으로 섞어, 같은 날은 순서가 그대로이고
   날이 바뀌면 다른 문장부터 시작합니다. 새 문장을 담으면 그 문장부터 바로 연습합니다. (v1.0.1)
+- **엔터로 다음 문장**: 한 글자라도 쳤으면 덜 쳐도·틀려도 `Enter` 한 번으로 완료 기록 후 바로 다음 문장.
+  안 친 칸은 틀린 것으로 세어 정확도가 부풀지 않고, 가상 원고료도 실제로 맞힌 글자만큼만 쌓입니다. (v1.0.2)
 - **연속 출석 · 가상 원고료**(글자 수 × 단가 × 속도 배율, 최대 3배) · 목표 타수 · 즐겨찾기.
 - **테마 3종**(크림·밤하늘·포근 민트), 글자 크기, 투명도, 타건음.
 - **기록**: 오늘/누적 시간, 최고 타수, 정확도, 완료 문장, 최근 7일.
@@ -52,7 +54,7 @@ studytype-pc/
 ├─ app/                    # 화면(정적 파일 그대로, 서버 없음)
 │  ├─ index.html           # 미니 바 · 크기 메뉴 · 업데이트 띠 · 넓게 요약 패널
 │  ├─ styles.css           # PC 위젯 크기별 반응형 (340~820px)
-│  ├─ app.js               # v2.4.1 기능 + 창 프리셋/미니/업데이트 다리
+│  ├─ app.js               # v2.4.2 기능 + 창 프리셋/미니/업데이트 다리
 │  ├─ data.js  audio.js    # 문장 130개 · 효과음
 │  └─ icons/
 ├─ electron/
@@ -80,18 +82,18 @@ npm start
 
 ```bash
 npm run dist
-# dist/WarmType-Setup-1.0.1.exe      (설치본 · 자동 업데이트 대상)
-# dist/WarmType-1.0.1-portable.exe   (포터블 · 자동 업데이트 없음)
+# dist/WarmType-Setup-1.0.2.exe      (설치본 · 자동 업데이트 대상)
+# dist/WarmType-1.0.2-portable.exe   (포터블 · 자동 업데이트 없음)
 # dist/latest.yml                     (업데이트 정보)
 ```
 
-새 버전을 낼 때는 `package.json` 의 `version` 을 올리고 같은 이름의 태그(예: `v1.0.1`)를 밀면
+새 버전을 낼 때는 `package.json` 의 `version` 을 올리고 같은 이름의 태그(예: `v1.0.2`)를 밀면
 Actions 가 빌드해 Releases 에 **바로 공개**합니다(`publish.releaseType: release`).
 
 ## GitHub Releases 자동 업데이트 준비
 
 1. GitHub 저장소: `jimingim993-hash/warmtype-pc` (만들어 둠, `package.json > build.publish` 와 이름 일치)
-2. `v1.0.1` 태그를 밀면 `.github/workflows/release.yml` 이
+2. `v1.0.2` 태그를 밀면 `.github/workflows/release.yml` 이
    Windows 러너에서 NSIS + 포터블을 만들어 Releases 에 올리고 `latest.yml` 을 함께 게시합니다.
 3. 설치본 사용자는 앱을 켤 때 자동으로 새 버전을 확인합니다.
 
@@ -120,6 +122,7 @@ python3 tools/qa-live.py     # 440×660 / 820×600 / 360×560 / 340×420 / 미�
 - ~~GitHub 저장소 생성·푸시, `v1.0.0` 릴리스, 실제 `.exe` 빌드~~ → 2026-12-09 완료
   (`.github/workflows/release.yml` 이 Windows 러너에서 NSIS + 포터블을 만들어 Releases 에 올립니다)
 - ~~내 문장 날짜별 순서 셔플 + 담은 문장 바로 연습~~ → `v1.0.1` (2026-12-10)
+- ~~엔터로 (덜 쳐도·틀려도) 완료하고 다음 문장~~ → `v1.0.2` (2026-12-10)
 - 크몽 상품 등록(가격·상품 설명·스크린샷)
 - Windows 실기기에서 설치·자동 업데이트 확인
 

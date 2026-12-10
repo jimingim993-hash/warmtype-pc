@@ -35,7 +35,7 @@ for (const f of jsFiles) {
 ['app/index.html', 'app/styles.css', 'app/app.js', 'app/data.js', 'app/audio.js',
   'app/icons/icon-192.png', 'app/icons/icon-512.png',
   'build/icon.png', 'build/icon.ico', 'build/tray.png',
-  'package.json', '.github/workflows/release.yml', 'README.md']
+  'package.json', '.github/workflows/release.yml', 'README.md', 'tools/test-enter.py']
   .forEach((f) => ok(exists(f), '파일 ' + f));
 
 /* ── 3. HTML 부품 ──────────────────────────────────────────────────── */
@@ -54,8 +54,14 @@ const appJs = read('app/app.js');
 ['function updateMiniBar', 'function applyWidgetPreset', 'function chooseWidgetPreset',
   'function renderUpdate', 'function renderWideSide', 'DESKTOP.onPreset', 'DESKTOP.onUpdate']
   .forEach((s) => ok(appJs.includes(s), 'app.js ' + s));
-ok(/const APP_VERSION = '1\.0\.1'/.test(appJs), 'app.js 버전 1.0.1 (package.json과 같음)');
+ok(/const APP_VERSION = '1\.0\.2'/.test(appJs), 'app.js 버전 1.0.2 (package.json과 같음)');
 ok(/function seededShuffle/.test(appJs) && /seededShuffle\(mine, day \+ ':mine'\)/.test(appJs), '내 문장 날짜별 셔플(seeded Fisher-Yates)');
+/* 엔터로 (덜 쳐도·틀려도) 완료하고 다음 문장 — v1.0.2 */
+ok(/function finishSentence\(kind, opts\)/.test(appJs) && /opts\.early/.test(appJs), '엔터 완료: finishSentence 조기 마침 모드');
+ok(/finishSentence\(kind, \{ early: true \}\);/.test(appJs) && /nextSentence\(kind\);\n      \};/.test(appJs), '엔터 완료: 기록 후 바로 다음 문장');
+ok(/if \(val\.length === 0\) return;/.test(appJs), '엔터 완료: 빈 입력은 무시');
+ok(/s\.judged = targetLen;/.test(appJs) && /payRound\(s\.correct \* payPerChar\(\)/.test(appJs), '조기 마침: 안 친 칸은 오답, 원고료는 맞힌 글자만큼');
+ok(/if \(complete\) \{\n      if \(m\.cpm > st\.bestCpm\)/.test(appJs), '조기 마침: 최고 기록은 다 친 판만');
 ok(/jumpToQuote\(added\[0\]\)/.test(appJs) && /jumpToQuote\(modal\.quoteId\)/.test(appJs), '담은·고친 문장부터 바로 연습');
 ok(appJs.includes("const KEY = 'studytype_open_v2_k91f'"), '저장 열쇠 분리 유지');
 ok(!appJs.includes('typing-widget-open'), '원본 폴더를 직접 참조하지 않음');
@@ -88,7 +94,7 @@ ok(!/nodeIntegration: true/.test(mainJs) && /contextIsolation: true/.test(mainJs
 
 /* ── 7. 자동 업데이트 ─────────────────────────────────────────────── */
 const pkg = JSON.parse(read('package.json'));
-ok(pkg.version === '1.0.1', '앱 버전 1.0.1');
+ok(pkg.version === '1.0.2', '앱 버전 1.0.2');
 ok(pkg.productName === '온기 타자' && pkg.build.productName === '온기 타자', '제품명 온기 타자');
 ok(pkg.build.publish[0].repo === 'warmtype-pc', '저장소 이름 warmtype-pc');
 ok(html.includes('온기 타자') && !html.includes('StudyType'), '화면 브랜드 온기 타자');

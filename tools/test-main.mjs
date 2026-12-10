@@ -104,7 +104,7 @@ function makeElectron() {
 
   const app = {
     isPackaged: false,
-    getVersion: () => '1.0.1',
+    getVersion: () => '1.0.2',
     getPath: (k) => (k === 'appData' ? DATA : DATA),
     setPath: () => {},
     setAppUserModelId: () => {},
@@ -156,7 +156,7 @@ function stateFile() {
   let win = mock.last;
   let st = await mock.ipc.invoke('widget:state');
   ok(win.opts.width === 460 && win.opts.height === 680, '첫 실행 창 460×680', win.opts);
-  ok(st.preset === 'standard' && st.version === '1.0.1', '상태 표준·v1.0.1', st);
+  ok(st.preset === 'standard' && st.version === '1.0.2', '상태 표준·v1.0.2', st);
   ok(win.opts.resizable === true, '표준에서 자유 리사이즈');
   ok(win.opts.minWidth === 340 && win.opts.minHeight === 420, '최소 340×420', [win.opts.minWidth, win.opts.minHeight]);
   ok(win.top === false, '처음엔 항상 위 꺼짐');

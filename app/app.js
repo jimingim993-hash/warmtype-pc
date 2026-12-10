@@ -8,7 +8,7 @@
   const D = window.TW_DATA;
   const Sfx = window.TW_SFX;
   const DESKTOP = window.typingWidget || null;
-  const APP_VERSION = '1.0.1';
+  const APP_VERSION = '1.0.2';
 
   const $ = function (id) { return document.getElementById(id); };
   const CH = function (t) { return Array.from(String(t)); };
@@ -215,7 +215,7 @@
     if (view === 'rain') {
       hint.textContent = imeFocused ? 'Enter 또는 Space로 제거' : '입력칸을 클릭해 바로 쳐 보세요';
     } else if (view === 'quote') {
-      hint.textContent = imeFocused ? '틀린 글자는 빨갛게 표시돼요 (백스페이스 수정 가능)' : '입력칸을 클릭해 바로 쳐 보세요';
+      hint.textContent = imeFocused ? '틀린 글자는 빨갛게 표시돼요 · 엔터로 다음 문장' : '입력칸을 클릭해 바로 쳐 보세요';
     } else {
       hint.textContent = '기록은 이 PC에만 저장돼요';
     }
@@ -728,18 +728,29 @@
     renderTyped(kind);
   }
 
-  function finishSentence(kind) {
+  /* opts.early — 덜 치거나 틀린 채로 엔터를 눌러 일찍 마친 경우 (v1.0.2 / 웹 v2.4.2)
+     안 친 칸은 틀린 것으로 세어 정확도가 100%로 부풀지 않게 하고, 원고료도 실제로 맞힌
+     글자만큼만 줍니다. 최고 기록(타수·정확도)에는 일찍 마친 판을 올리지 않습니다. */
+  function finishSentence(kind, opts) {
     const s = sess[kind];
     const c = VIEW_CFG[kind];
     if (s.done) return;
+    const early = !!(opts && opts.early);
+    const targetLen = s.target ? CH(s.target).length : 0;
     s.done = true;
     s.elapsed = s.startAt ? (now() - s.startAt) / 1000 : 0;
     removeGhost(kind);
+    const complete = !early && targetLen > 0 && s.correct >= targetLen && s.judged >= targetLen;
+    if (!complete && targetLen > 0) {
+      s.judged = targetLen;                       /* 안 친 칸도 틀린 것으로 */
+      s.correct = Math.max(0, Math.min(s.correct, targetLen));
+    }
     const m = sessionMetrics(kind);
     $(c.cpm).textContent = String(m.cpm);
     $(c.acc).textContent = String(m.acc);
     $(c.time).textContent = m.elapsed.toFixed(1);
-    $(c.progress).style.width = '100%';
+    $(c.progress).style.width = complete ? '100%'
+      : Math.round((targetLen ? s.pos / targetLen : 0) * 100) + '%';
     Sfx.finish();
 
     /* 기록 */
@@ -747,26 +758,36 @@
     st.sentences++;
     st.correct += s.correct;
     st.judged += s.judged;
-    if (m.cpm > st.bestCpm) st.bestCpm = m.cpm;
-    if (s.judged >= 10 && m.acc > st.bestAcc) st.bestAcc = m.acc;
-    const mb = st.modeBest[kind] || { cpm: 0, acc: 0 };
-    if (m.cpm > mb.cpm) mb.cpm = m.cpm;
-    if (m.acc > mb.acc && s.judged >= 10) mb.acc = m.acc;
-    st.modeBest[kind] = mb;
+    if (complete) {
+      if (m.cpm > st.bestCpm) st.bestCpm = m.cpm;
+      if (s.judged >= 10 && m.acc > st.bestAcc) st.bestAcc = m.acc;
+      const mb = st.modeBest[kind] || { cpm: 0, acc: 0 };
+      if (m.cpm > mb.cpm) mb.cpm = m.cpm;
+      if (m.acc > mb.acc && s.judged >= 10) mb.acc = m.acc;
+      st.modeBest[kind] = mb;
+    }
     markPractice('sentences');
     save();
 
     const emoji = m.acc >= 97 ? '🌷' : (m.acc >= 90 ? '🍀' : '🌱');
     const goal = state.settings.goalCpm || 0;
-    const goalHit = goal > 0 && m.cpm >= goal;
-    const pay = payRound(CH(s.target).length * payPerChar() * speedMul(m.cpm)) +
-      PAY.sentenceBonus + (goalHit ? PAY.goalBonus : 0);
+    const goalHit = complete && goal > 0 && m.cpm >= goal;
+    const pay = complete
+      ? payRound(targetLen * payPerChar() * speedMul(m.cpm)) +
+        PAY.sentenceBonus + (goalHit ? PAY.goalBonus : 0)
+      : payRound(s.correct * payPerChar() * speedMul(m.cpm));
     addEarn(pay);
     $(c.done).hidden = false;
     $(c.done).querySelector('.done-emoji').textContent = goalHit ? '🏅' : emoji;
-    $(c.doneText).innerHTML = '문장 완성! <span>· ' + m.elapsed.toFixed(1) + '초 · ' + m.cpm + '타/분 · 정확도 ' + m.acc + '% · 💰 +' + won(pay) + '</span>' +
+    $(c.doneText).innerHTML = (complete ? '문장 완성!' : '다음 문장으로!') +
+      ' <span>· ' + m.elapsed.toFixed(1) + '초 · ' + m.cpm + '타/분 · 정확도 ' + m.acc + '% · 💰 +' + won(pay) + '</span>' +
       (goalHit ? ' <b class="goal-badge">🏅 목표 ' + goal + '타 달성!</b>' : '');
     if (goalHit) { toast('🏅 목표 ' + goal + '타/분 달성!'); Sfx.good(); }
+    /* 일찍 넘어가면 완료 띠가 곧바로 다음 문장으로 바뀌므로, 결과는 토스트로 남깁니다 */
+    if (early && !goalHit) {
+      toast((complete ? '🌷 문장 완성!' : '다음 문장으로 —') + ' ' + m.elapsed.toFixed(1) + '초 · ' +
+        m.cpm + '타/분 · 정확도 ' + m.acc + '% · 💰 +' + won(pay));
+    }
     updateChrome();
 
     s.nextTimer = setTimeout(function () { nextSentence(kind); }, 2600);
@@ -877,8 +898,20 @@
         composingText = e.data || '';
       });
       let pendingEnter = false;
+      /* 엔터로 다음 문장 (v1.0.2 / 웹 v2.4.2)
+         · 이미 마친 문장이면 바로 다음 문장
+         · 아직 안 마쳤어도 한 글자라도 쳤으면 완료로 기록하고 바로 다음 문장
+           (덜 쳐도, 틀려도 넘어갑니다 — 안 친 칸은 finishSentence 가 틀린 것으로 셉니다)
+         · 아무것도 안 쳤으면 엔터를 눌러도 넘어가지 않습니다 */
       const doEnter = function () {
-        if (sess[kind].done || inp.value === sess[kind].target) nextSentence(kind);
+        const s = sess[kind];
+        if (!s || !s.target) return;
+        const val = inp.value || '';
+        if (s.done) { nextSentence(kind); return; }
+        if (val.length === 0) return;
+        if (val === s.target) { finishSentence(kind); nextSentence(kind); return; }
+        finishSentence(kind, { early: true });
+        nextSentence(kind);
       };
       inp.addEventListener('compositionend', function (e) {
         composing = false;

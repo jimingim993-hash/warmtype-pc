@@ -1,7 +1,7 @@
 /* 온기 타자 — 오프라인에서도 열리게 하는 서비스 워커
    평소에는 네트워크에서 최신 파일을 받고(새 배포가 바로 반영), 인터넷이 없을 때만
    캐시로 대신합니다. 캐시 이름은 이 앱 전용이라 다른 위젯의 캐시와 섞이지 않아요. */
-const CACHE = 'warmtype-open-v1';
+const CACHE = 'warmtype-open-v2';
 const ASSETS = [
   './',
   './index.html',
