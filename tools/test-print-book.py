@@ -39,13 +39,13 @@ window.typingWidget = {
   setBackground(){ return Promise.resolve(true); },
   togglePin(){ return Promise.resolve(false); }, setPin(){ return Promise.resolve(false); },
   isPinned(){ return Promise.resolve(false); }, onPinChanged(){},
-  getWidgetState(){ return Promise.resolve({ preset: 'standard', pinned: false, version: '1.1.0',
+  getWidgetState(){ return Promise.resolve({ preset: 'standard', pinned: false, version: '1.1.1',
     isPackaged: false, bounds: null, platform: 'win32' }); },
   setPreset(p){ return Promise.resolve(p); }, onPreset(){},
   checkUpdate(){ return Promise.resolve({ ok: true }); },
   downloadUpdate(){ return Promise.resolve({ ok: true }); },
   installUpdate(){ return Promise.resolve({ ok: true }); },
-  onUpdate(){}, ready(){}, version(){ return Promise.resolve('1.1.0'); }, onFocused(){},
+  onUpdate(){}, ready(){}, version(){ return Promise.resolve('1.1.1'); }, onFocused(){},
   printPaper(){ window.__pcPrint.paper += 1; },
   printPDF(name){ window.__pcPrint.pdf.push(String(name || '')); return Promise.resolve({ ok: true, path: 'X:/' + name }); }
 };
@@ -199,7 +199,7 @@ def run(args):
         html_path = root / 'app' / 'index.html'
     out = pathlib.Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    tag = 'pc-1.1.0' if mode == 'pc' else 'web-2.5.0'
+    tag = 'pc-1.1.1' if mode == 'pc' else 'web-2.5.0'
 
     tmpdir = pathlib.Path(tempfile.mkdtemp(prefix='warmtype-print-' ))
     fx = pathlib.Path(args.fixtures) if args.fixtures else (tmpdir / 'fixtures')
@@ -471,6 +471,20 @@ def run(args):
         ok(len(added) == 2 and added[0]['page'] == 'p.44' and added[0]['title'] == '어린 왕자', '.csv 미리보기에서 고친 쪽수·체크한 2문장만 저장', added)
         ok(not any('별 하나에' in q['text'] for q in added), '체크 해제한 줄은 담기지 않음')
 
+        # ── B8b. 머리글 없는 한 컬럼 .csv → 모든 줄을 문장으로 (첫 줄을 헤더로 먹지 않음)
+        page.click('#qAddBook')
+        page.wait_for_timeout(120)
+        one_csv = '첫 줄 문장입니다.\n둘째 줄 문장입니다.\n'
+        page.set_input_files('#bookTxtFile', {'name': 'onecol.csv', 'mimeType': 'text/csv', 'buffer': one_csv.encode('utf-8')})
+        page.wait_for_selector('#bookImport:not([hidden])', timeout=8000)
+        page.wait_for_timeout(150)
+        rows1 = page.evaluate("Array.from(document.querySelectorAll('#bookImportList .bi-row')).map(r => r.querySelector('.bi-text').value)")
+        ok(rows1 == ['첫 줄 문장입니다.', '둘째 줄 문장입니다.'], '머리글 없는 한 컬럼 .csv → 첫 줄까지 문장으로 읽음', rows1)
+        page.click('#bookImportCancel')
+        page.wait_for_timeout(100)
+        page.click('#bookModalCancel')
+        page.wait_for_timeout(120)
+
         # ── B9. .md (노션 마크다운)
         page.click('#qAddBook')
         page.wait_for_timeout(120)
@@ -488,6 +502,21 @@ def run(args):
         page.wait_for_timeout(250)
         st = read_state(page)
         ok(sum(1 for q in st['bookQuotes'] if q['text'].startswith('사람들은 별이 어디 있는지 알지 못한다, 정말로.') and q.get('title') == '어린 왕자') >= 1, '.md 2문장 저장')
+
+        # ── B9b. 인용구·불릿이 없는 .md → 의미 있는 문단 줄 (메타데이터 줄은 걸러냄)
+        page.click('#qAddBook')
+        page.wait_for_timeout(120)
+        para_md = '# 작은 습관\n\n작성일: 2026-12-25\n태그: #습관\n\n아주 작은 습관이 결국 우리의 하루를 만든다.\n이 문장은 그냥 문단 줄입니다.\n'
+        page.set_input_files('#bookTxtFile', {'name': 'para.md', 'mimeType': 'text/markdown', 'buffer': para_md.encode('utf-8')})
+        page.wait_for_selector('#bookImport:not([hidden])', timeout=8000)
+        page.wait_for_timeout(150)
+        rows_p = page.evaluate("Array.from(document.querySelectorAll('#bookImportList .bi-row')).map(r => ({t: r.querySelector('.bi-text').value, ti: r.querySelector('.bi-title').value}))")
+        ok(len(rows_p) == 2 and all(r['ti'] == '작은 습관' for r in rows_p), '.md 인용구·불릿 없으면 문단 줄 추출 + # 제목', rows_p)
+        ok(all('작성일' not in r['t'] and '태그' not in r['t'] for r in rows_p), '.md 문단 모드에서도 메타데이터 줄 제외')
+        page.click('#bookImportCancel')
+        page.wait_for_timeout(100)
+        page.click('#bookModalCancel')
+        page.wait_for_timeout(120)
 
         # ── B10. .pdf (텍스트 추출 + p.N + 미리보기)
         page.click('#qAddBook')

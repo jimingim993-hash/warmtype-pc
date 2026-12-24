@@ -1,15 +1,15 @@
-# 온기 타자 (WarmType) PC 위젯 (v1.1.0)
+# 온기 타자 (WarmType) PC 위젯 (v1.1.1)
 
 > 마음에 온기를 한 문장씩. 하루 몇 분, 타자 연습으로 쉬어 가는 작은 위젯입니다.
 
 집중과 힐링, 한글 타자 연습 — **크기를 내 마음대로 바꾸는 데스크톱 타자 위젯**.
-공용 웹 버전 `온기 타자 v2.5.0`(`typing-widget-open`)의 화면과 기능을 그대로 담고,
+공용 웹 버전 `온기 타자 v2.5.1`(`typing-widget-open`)의 화면과 기능을 그대로 담고,
 PC 위젯에 필요한 창 크기·항상 위·자동 업데이트를 더했습니다.
 
 - 웹(무료 체험): <https://jimingim993-hash.github.io/typing-widget-open/>
-- PC 위젯 내려받기: <https://github.com/jimingim993-hash/warmtype-pc/releases/tag/v1.1.0>
-  - `WarmType-Setup-1.1.0.exe` 설치본(자동 업데이트 대상) · `WarmType-1.1.0-portable.exe` 포터블
-  - 이전 버전: <https://github.com/jimingim993-hash/warmtype-pc/releases/tag/v1.0.2> · <https://github.com/jimingim993-hash/warmtype-pc/releases/tag/v1.0.1> · <https://github.com/jimingim993-hash/warmtype-pc/releases/tag/v1.0.0>
+- PC 위젯 내려받기: <https://github.com/jimingim993-hash/warmtype-pc/releases/tag/v1.1.1>
+  - `WarmType-Setup-1.1.1.exe` 설치본(자동 업데이트 대상) · `WarmType-1.1.1-portable.exe` 포터블
+  - 이전 버전: <https://github.com/jimingim993-hash/warmtype-pc/releases/tag/v1.1.0> · <https://github.com/jimingim993-hash/warmtype-pc/releases/tag/v1.0.2> · <https://github.com/jimingim993-hash/warmtype-pc/releases/tag/v1.0.1> · <https://github.com/jimingim993-hash/warmtype-pc/releases/tag/v1.0.0>
 - 저장소: <https://github.com/jimingim993-hash/warmtype-pc> (public — 자동 업데이트가 릴리스를 읽어야 해서 공개)
 
 ## 창 크기 (핵심)
@@ -86,18 +86,18 @@ npm start
 
 ```bash
 npm run dist
-# dist/WarmType-Setup-1.1.0.exe      (설치본 · 자동 업데이트 대상)
-# dist/WarmType-1.1.0-portable.exe   (포터블 · 자동 업데이트 없음)
+# dist/WarmType-Setup-1.1.1.exe      (설치본 · 자동 업데이트 대상)
+# dist/WarmType-1.1.1-portable.exe   (포터블 · 자동 업데이트 없음)
 # dist/latest.yml                     (업데이트 정보)
 ```
 
-새 버전을 낼 때는 `package.json` 의 `version` 을 올리고 같은 이름의 태그(예: `v1.1.0`)를 밀면
+새 버전을 낼 때는 `package.json` 의 `version` 을 올리고 같은 이름의 태그(예: `v1.1.1`)를 밀면
 Actions 가 빌드해 Releases 에 **바로 공개**합니다(`publish.releaseType: release`).
 
 ## GitHub Releases 자동 업데이트 준비
 
 1. GitHub 저장소: `jimingim993-hash/warmtype-pc` (만들어 둠, `package.json > build.publish` 와 이름 일치)
-2. `v1.1.0` 태그를 밀면 `.github/workflows/release.yml` 이
+2. `v1.1.1` 태그를 밀면 `.github/workflows/release.yml` 이
    Windows 러너에서 NSIS + 포터블을 만들어 Releases 에 올리고 `latest.yml` 을 함께 게시합니다.
 3. 설치본 사용자는 앱을 켤 때 자동으로 새 버전을 확인합니다.
 
@@ -128,7 +128,7 @@ python3 tools/qa-live.py     # 440×660 / 820×600 / 360×560 / 340×420 / 미�
   (`.github/workflows/release.yml` 이 Windows 러너에서 NSIS + 포터블을 만들어 Releases 에 올립니다)
 - ~~내 문장 날짜별 순서 셔플 + 담은 문장 바로 연습~~ → `v1.0.1` (2026-12-10)
 - ~~엔터로 (덜 쳐도·틀려도) 완료하고 다음 문장~~ → `v1.0.2` (2026-12-10)
-- ~~책 문장(책 밑줄)·사진 드래그 OCR·csv/md/pdf 불러오기·인쇄/따라쓰기 필사 노트~~ → `v1.1.0` (2026-12-25)
+- ~~책 문장(책 밑줄)·사진 드래그 OCR·csv/md/pdf 불러오기·인쇄/따라쓰기 필사 노트~~ → `v1.1.0`~`v1.1.1` (2026-12-25)
 - 크몽 상품 등록(가격·상품 설명·스크린샷)
 - Windows 실기기에서 설치·자동 업데이트 확인
 

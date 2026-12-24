@@ -8,7 +8,7 @@
   const D = window.TW_DATA;
   const Sfx = window.TW_SFX;
   const DESKTOP = window.typingWidget || null;
-  const APP_VERSION = '1.1.0';
+  const APP_VERSION = '1.1.1';
 
   const $ = function (id) { return document.getElementById(id); };
   const CH = function (t) { return Array.from(String(t)); };
@@ -2401,11 +2401,15 @@
     let colAuthor = pickCsvColumn(headers, CSV_COLS.author);
     let colPage = pickCsvColumn(headers, CSV_COLS.page);
 
-    /* 머리글 없이 한 컬럼짜리 목록이면 모든 줄을 문장으로 읽습니다 */
-    if (rows[0].length === 1 && colText < 0 && colTitle < 0) {
-      headers = ['문장'];
-      body = rows;
-      colText = 0; colTitle = -1; colAuthor = -1; colPage = -1;
+    /* 머리글 없이 한 컬럼짜리 목록이면: 첫 줄이 컬럼 이름(문장·Quote 등)과 똑같지 않으면 모든 줄을 문장으로 읽습니다 */
+    if (rows[0].length === 1) {
+      const hNorm = normColName(rows[0][0]);
+      const exact = CSV_COLS.text.concat(CSV_COLS.title, CSV_COLS.author, CSV_COLS.page).map(normColName).indexOf(hNorm) >= 0;
+      if (!exact) {
+        headers = ['문장'];
+        body = rows;
+        colText = 0; colTitle = -1; colAuthor = -1; colPage = -1;
+      }
     }
     /* 문장 컬럼을 못 찾으면 가장 글이 긴 컬럼을 문장으로 */
     let guessed = '';

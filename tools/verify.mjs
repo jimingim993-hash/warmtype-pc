@@ -54,7 +54,7 @@ const appJs = read('app/app.js');
 ['function updateMiniBar', 'function applyWidgetPreset', 'function chooseWidgetPreset',
   'function renderUpdate', 'function renderWideSide', 'DESKTOP.onPreset', 'DESKTOP.onUpdate']
   .forEach((s) => ok(appJs.includes(s), 'app.js ' + s));
-ok(/const APP_VERSION = '1\.1\.0'/.test(appJs), 'app.js 버전 1.1.0 (package.json과 같음)');
+ok(/const APP_VERSION = '1\.1\.1'/.test(appJs), 'app.js 버전 1.1.1 (package.json과 같음)');
 ok(/function seededShuffle/.test(appJs) && /seededShuffle\(mine, day \+ ':mine'\)/.test(appJs), '내 문장 날짜별 셔플(seeded Fisher-Yates)');
 /* 엔터로 (덜 쳐도·틀려도) 완료하고 다음 문장 — v1.0.2 */
 ok(/function finishSentence\(kind, opts\)/.test(appJs) && /opts\.early/.test(appJs), '엔터 완료: finishSentence 조기 마침 모드');
@@ -116,7 +116,7 @@ ok(!/nodeIntegration: true/.test(mainJs) && /contextIsolation: true/.test(mainJs
 
 /* ── 7. 자동 업데이트 ─────────────────────────────────────────────── */
 const pkg = JSON.parse(read('package.json'));
-ok(pkg.version === '1.1.0', '앱 버전 1.1.0');
+ok(pkg.version === '1.1.1', '앱 버전 1.1.1');
 ok(pkg.productName === '온기 타자' && pkg.build.productName === '온기 타자', '제품명 온기 타자');
 ok(pkg.build.publish[0].repo === 'warmtype-pc', '저장소 이름 warmtype-pc');
 ok(html.includes('온기 타자') && !html.includes('StudyType'), '화면 브랜드 온기 타자');
