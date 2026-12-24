@@ -31,13 +31,13 @@ window.typingWidget = {
   setBackground(){ return Promise.resolve(true); },
   togglePin(){ return Promise.resolve(false); }, setPin(){ return Promise.resolve(false); },
   isPinned(){ return Promise.resolve(false); }, onPinChanged(){},
-  getWidgetState(){ return Promise.resolve({ preset: 'standard', pinned: false, version: '1.0.2',
+  getWidgetState(){ return Promise.resolve({ preset: 'standard', pinned: false, version: '1.1.0',
     isPackaged: false, bounds: null, platform: 'win32' }); },
   setPreset(p){ return Promise.resolve(p); }, onPreset(){},
   checkUpdate(){ return Promise.resolve({ ok: true }); },
   downloadUpdate(){ return Promise.resolve({ ok: true }); },
   installUpdate(){ return Promise.resolve({ ok: true }); },
-  onUpdate(){}, ready(){}, version(){ return Promise.resolve('1.0.2'); }, onFocused(){}
+  onUpdate(){}, ready(){}, version(){ return Promise.resolve('1.1.0'); }, onFocused(){}
 };
 """
 

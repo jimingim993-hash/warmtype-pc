@@ -8,7 +8,7 @@
   const D = window.TW_DATA;
   const Sfx = window.TW_SFX;
   const DESKTOP = window.typingWidget || null;
-  const APP_VERSION = '1.0.2';
+  const APP_VERSION = '1.1.0';
 
   const $ = function (id) { return document.getElementById(id); };
   const CH = function (t) { return Array.from(String(t)); };
@@ -32,6 +32,7 @@
     rainSet: 'daily',
     words: [],      /* ['용어', ...] */
     myQuotes: [],   /* { id, text, source } */
+    bookQuotes: [], /* { id, text, title, author, page } — 책에서 밑줄 그은 문장 (v2.5.0) */
     favs: [],       /* 즐겨찾기한 문장 지문(qid) */
     practice: { days: {} },   /* 'YYYY-MM-DD': { sentences, words } — 연속 출석 계산용 */
     earn: { total: 0, days: {} }   /* 가상 원고료 — 총액과 날짜별 적립액 */
@@ -63,6 +64,7 @@
     /* 전공 연습을 걷어 낸 뒤라 예전 저장값에 남아 있던 과목·문장은 그냥 버립니다 */
     s.words = Array.isArray(raw.words) ? raw.words.filter(function (w) { return typeof w === 'string' && w.trim(); }) : [];
     s.myQuotes = Array.isArray(raw.myQuotes) ? raw.myQuotes.filter(function (q) { return q && q.text; }) : [];
+    s.bookQuotes = Array.isArray(raw.bookQuotes) ? raw.bookQuotes.filter(function (q) { return q && q.text; }) : [];
     s.favs = Array.isArray(raw.favs) ? raw.favs.filter(function (f) { return typeof f === 'string' && f; }) : [];
     s.practice = { days: (raw.practice && raw.practice.days && typeof raw.practice.days === 'object') ? raw.practice.days : {} };
     s.settings.goalCpm = Number(s.settings.goalCpm) || 0;
@@ -263,6 +265,24 @@
 
   function isFav(fid) { return (state.favs || []).indexOf(fid) >= 0; }
 
+  /* 책 문장의 출처 표기 — 『책 제목』 · 저자 · p.42 (없는 항목은 건너뛰고, 다 없으면 '책 문장') */
+  function bookSource(q) {
+    const title = String((q && q.title) || '').trim();
+    const author = String((q && q.author) || '').trim();
+    const pageRaw = String((q && q.page) || '').trim();
+    let out = '';
+    if (title) {
+      const wrapped = /^[『《〈\["“'].*[』》〉\]"”']$/.test(title);
+      out += wrapped ? title : '『' + title + '』';
+    }
+    if (author) out += (out ? ' · ' : '') + author;
+    if (pageRaw) {
+      const page = /^p\.?\s*/i.test(pageRaw) ? pageRaw.replace(/^p\.?\s*/i, 'p.') : ('p.' + pageRaw.replace(/^p\.\s*/i, ''));
+      out += (out ? ' · ' : '') + page;
+    }
+    return out || '책 문장';
+  }
+
   /* 담으면 true, 빼면 false */
   function toggleFav(fid) {
     if (!fid) return false;
@@ -284,19 +304,25 @@
     const mine = (state.myQuotes || []).map(function (q) {
       return { text: q.text, source: q.source || '내 문장', mine: true, id: q.id, fid: qid(q.text), cat: 'mine', url: q.url || '' };
     });
+    /* 책에서 밑줄 그은 문장 (v2.5.0) — 출처는 『책 제목』 · 저자 · p.42 로 보여 줍니다 */
+    const books = (state.bookQuotes || []).map(function (q) {
+      return { text: q.text, source: bookSource(q), mine: false, book: true, id: q.id, fid: qid(q.text), cat: 'book', title: q.title || '', author: q.author || '', page: q.page || '' };
+    });
     /* 하루(YYYY-MM-DD)를 씨앗으로 섞습니다. 같은 날에는 순서가 그대로라 이어서 연습하기 좋고,
        날이 바뀌면 다른 문장부터 시작해서 매일 새롭습니다. (v2.4.1) */
     const day = dayKey();
     if (filter === 'mine') return seededShuffle(mine, day + ':mine');
+    if (filter === 'book') return seededShuffle(books, day + ':book');
     if (filter === 'warm') return seededShuffle(all.filter(function (q) { return q.cat === 'healing'; }), day + ':warm');
     if (filter === 'quote') return seededShuffle(all.filter(function (q) { return q.cat !== 'healing'; }), day + ':quote');
-    if (filter === 'fav') return seededShuffle(all.concat(mine).filter(function (q) { return isFav(q.fid); }), day + ':fav');
-    return seededShuffle(all.concat(mine), day + ':all');
+    if (filter === 'fav') return seededShuffle(all.concat(mine, books).filter(function (q) { return isFav(q.fid); }), day + ':fav');
+    return seededShuffle(all.concat(mine, books), day + ':all');
   }
 
   /* 고른 목록이 비었을 때 대신 띄우는 안내 문장 */
   function emptyPoolText() {
     if (ui.quoteFilter === 'fav') return '아직 즐겨찾기한 문장이 없어요. 문장 옆 ☆를 눌러 담아 보세요.';
+    if (ui.quoteFilter === 'book') return '아직 담은 책 문장이 없어요. 위의 ＋ 책 문장으로 밑줄 그은 문장을 담아 보세요.';
     return '아직 담은 문장이 없어요. 위의 ＋ 내 문장으로 하나 추가해 볼까요?';
   }
 
@@ -381,6 +407,12 @@
   }
 
   function pickDaily(cat) {
+    if (cat === 'book') {
+      const books = state.bookQuotes || [];
+      if (!books.length) return null;
+      const b = books[hashSeed(dayKey() + ':book') % books.length];
+      return { text: b.text, source: bookSource(b), fid: qid(b.text) };
+    }
     const pool = D.QUOTES.filter(function (q) {
       const c = q.category || (q.source === '포근 문장' ? 'healing' : 'quote');
       return cat === 'healing' ? c === 'healing' : c !== 'healing';
@@ -393,28 +425,31 @@
   function renderDaily() {
     const heal = pickDaily('healing');
     const quote = pickDaily('quote');
+    const book = pickDaily('book');
     const date = $('dcDate');
     if (date) {
       const d = new Date();
       const w = ['일', '월', '화', '수', '목', '금', '토'][d.getDay()];
       date.textContent = (d.getMonth() + 1) + '월 ' + d.getDate() + '일 ' + w + '요일';
     }
-    const pair = [['dqHeal', 'dqHealText', heal], ['dqQuote', 'dqQuoteText', quote]];
+    const pair = [['dqHeal', 'dqHealText', heal], ['dqQuote', 'dqQuoteText', quote], ['dqBook', 'dqBookText', book]];
     pair.forEach(function (p) {
       const row = $(p[0]);
       const el = $(p[1]);
-      if (el) el.textContent = p[2] ? p[2].text : '문장을 준비하지 못했어요';
+      const isBook = p[0] === 'dqBook';
+      if (isBook && row) row.hidden = !p[2];   /* 책 문장을 담았을 때만 보여요 */
+      if (el) el.textContent = p[2] ? p[2].text : (isBook ? '' : '문장을 준비하지 못했어요');
       if (row) row.title = p[2] ? p[2].text + ' — ' + p[2].source : '';
     });
   }
 
-  /* 오늘의 추천(힐링 문장 또는 명언)부터 바로 연습 */
+  /* 오늘의 추천(힐링 문장·명언·책 문장)부터 바로 연습 */
   function practiceDaily(cat) {
     switchView('quote');
-    const pick = pickDaily(cat === 'healing' ? 'healing' : 'quote');
-    if (!pick) { toast('연습할 문장이 없어요'); return; }
-    ui.quoteFilter = cat === 'healing' ? 'warm' : 'quote';
-    syncSeg($('qFilter'), 'filter', ui.quoteFilter);
+    const kind = cat === 'book' ? 'book' : (cat === 'healing' ? 'healing' : 'quote');
+    const pick = pickDaily(kind);
+    if (!pick) { toast(kind === 'book' ? '아직 담은 책 문장이 없어요' : '연습할 문장이 없어요'); return; }
+    setQuoteFilter(kind === 'healing' ? 'warm' : kind);
     buildQueue('quote', true);
     const idx = sess.quote.items.findIndex(function (x) { return x.fid === pick.fid; });
     if (idx >= 0) {
@@ -422,7 +457,7 @@
       loadSentence('quote');
     }
     focusTypingSoon();
-    toast(cat === 'healing' ? '오늘의 힐링 문장으로 연습해요' : '오늘의 명언으로 연습해요');
+    toast(kind === 'healing' ? '오늘의 힐링 문장으로 연습해요' : (kind === 'book' ? '오늘의 책 문장으로 연습해요' : '오늘의 명언으로 연습해요'));
   }
 
   /* ── 가상 원고료 ─────────────────────────────────── */
@@ -598,9 +633,13 @@
       btn.textContent = '편집';
       anchor.appendChild(btn);
     }
-    if (item && item.mine) {
+    const usable = !!(item && !item.empty && (item.mine || item.book));
+    if (usable) {
       btn.hidden = false;
-      btn.onclick = function (e) { e.stopPropagation(); openQuoteModal(item); };
+      btn.onclick = function (e) {
+        e.stopPropagation();
+        if (item.book) openBookModal(item); else openQuoteModal(item);
+      };
     } else {
       btn.hidden = true;
     }
@@ -1554,11 +1593,12 @@
   const modal = {
     open: false,
     quoteId: null,
+    bookId: null,
     confirmOk: null,
     returnTo: null
   };
 
-  const DIALOGS = ['qModal', 'pasteModal', 'confirmModal'];
+  const DIALOGS = ['qModal', 'bookModal', 'printModal', 'pasteModal', 'confirmModal'];
 
   function sheetOpen() { return !$('sheet').hidden || !$('manage').hidden; }
   function anyDialog() { return modal.open || sheetOpen(); }
@@ -1581,8 +1621,12 @@
     $('modalScrim').hidden = true;
     $('toast').classList.remove('top');
     modal.quoteId = null;
+    modal.bookId = null;
     modal.confirmOk = null;
     modal.returnTo = null;
+    ocrRun++;
+    if ($('bookStage') && !$('bookStage').hidden) closeBookStage();
+    if ($('bookImport') && !$('bookImport').hidden) closeBookImport();
     focusTypingSoon();
   }
 
@@ -1684,8 +1728,7 @@
       state.myQuotes.push({ id: id, text: t, source: source, url: url });
     });
     save(true);
-    ui.quoteFilter = 'mine';
-    syncSeg($('qFilter'), 'filter', 'mine');
+    setQuoteFilter('mine');
     buildQueue('quote', true);
     jumpToQuote(added[0]);   /* 방금 담은 첫 문장부터 바로 연습 */
     toast(list.length > 1 ? list.length + '문장을 담았어요' : '내 문장에 담았어요');
@@ -1757,6 +1800,924 @@
       toast('내 문장에서 지웠어요');
       closeModal();
     }, 'qModal');
+  }
+
+  /* ── 책 문장(책 밑줄) 추가·편집·삭제 (v2.5.0) ───────
+     내가 읽은 책에서 밑줄 그은 문장을 책 제목·저자·쪽수와 함께 담아
+     타자 연습·즐겨찾기·인쇄(필사 노트)까지 다른 문장과 똑같이 씁니다.
+     · 📸 사진으로 글자 인식 — Tesseract.js(무료·브라우저 안에서만 처리)를 사진을 고를 때만 불러옵니다
+     · 📋 여러 줄 한 번에 붙여넣기 · 📄 .txt 독서 노트 불러오기 — 한 줄에 한 문장씩 일괄 등록 */
+  const OCR_SCRIPT = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+  let ocrScriptPromise = null;
+  let ocrBusy = false;
+  let ocrRun = 0;
+
+  /* 새로 담을 때는 줄바꿈 단위로 나눕니다 (빈 줄·두 글자 미만은 건너뛰고 같은 문장은 한 번만) */
+  function splitBookLines(text) {
+    const seen = {};
+    const out = [];
+    String(text || '').split(/\r?\n+/).forEach(function (line) {
+      const t = line.replace(/\s+/g, ' ').trim();
+      if (t.length < 2 || seen[t]) return;
+      seen[t] = 1;
+      out.push(t.slice(0, 220));
+    });
+    return out;
+  }
+
+  function showBookNote(msg, bad) {
+    const el = $('bookModalNote');
+    if (!el) return;
+    el.textContent = msg || '';
+    el.hidden = !msg;
+    el.classList.toggle('bad', !!bad);
+  }
+
+  function updateBookModalCount() {
+    const btn = $('bookModalSave');
+    if (!btn) return;
+    if (modal.bookId) { btn.textContent = '저장'; return; }
+    const n = splitBookLines($('bookModalText').value).length;
+    btn.textContent = n > 1 ? n + '문장 담기' : '담기';
+  }
+
+  function openBookModal(item) {
+    const id = item && item.book && !item.empty && item.id ? item.id : null;
+    modal.bookId = id;
+    ocrRun++;
+    ocrBusy = false;
+    const rec = id ? (state.bookQuotes || []).find(function (q) { return q.id === id; }) : null;
+    $('bookModalTitle').textContent = rec ? '책 문장 고치기' : '책 문장 추가';
+    $('bookModalDesc').textContent = rec
+      ? '밑줄 그은 문장과 책 제목·저자·쪽수를 다듬을 수 있어요.'
+      : '책에서 밑줄 그은 문장을 적어 주세요. 사진으로 글자를 읽어 오거나, 여러 줄을 한 번에 붙여넣어도 돼요.';
+    $('bookModalText').value = rec ? rec.text : '';
+    $('bookModalTitleInput').value = rec ? (rec.title || '') : '';
+    $('bookModalAuthor').value = rec ? (rec.author || '') : '';
+    $('bookModalPage').value = rec ? (rec.page || '') : '';
+    $('bookModalDelete').hidden = !rec;
+    $('bookModalWarn').hidden = true;
+    $('bookOcrBox').hidden = true;
+    $('bookOcrFile').value = '';
+    $('bookTxtFile').value = '';
+    if ($('bookImport') && !$('bookImport').hidden) closeBookImport();
+    const ocrBtn = $('bookOcrBtn');
+    if (ocrBtn) ocrBtn.disabled = false;
+    showBookNote('');
+    updateBookModalCount();
+    openDialog('bookModal');
+  }
+
+  function saveBookModal() {
+    const raw = ($('bookModalText').value || '').trim();
+    if (raw.length < 2) { showWarn('bookModalWarn', '두 글자 이상 적어 주세요.'); return; }
+    const title = ($('bookModalTitleInput').value || '').trim().slice(0, 60);
+    const author = ($('bookModalAuthor').value || '').trim().slice(0, 40);
+    const page = ($('bookModalPage').value || '').trim().slice(0, 16);
+
+    state.bookQuotes = state.bookQuotes || [];
+    if (modal.bookId) {
+      /* 고칠 때는 한 문장만 다듬습니다 (줄바꿈은 공백으로) */
+      const one = raw.replace(/\s*\n+\s*/g, ' ').replace(/\s+/g, ' ').trim();
+      if (one.length < 2) { showWarn('bookModalWarn', '두 글자 이상 적어 주세요.'); return; }
+      const rec = state.bookQuotes.find(function (q) { return q.id === modal.bookId; });
+      if (rec) { rec.text = one.slice(0, 220); rec.title = title; rec.author = author; rec.page = page; }
+      save(true);
+      setQuoteFilter('book');
+      buildQueue('quote', true);
+      jumpToQuote(modal.bookId);
+      renderDaily();
+      toast('책 문장을 고쳤어요');
+      closeModal();
+      return;
+    }
+    const list = splitBookLines(raw);
+    if (!list.length) { showWarn('bookModalWarn', '두 글자 이상 적어 주세요.'); return; }
+    const added = [];
+    list.forEach(function (t) {
+      const id = uid('bk');
+      added.push(id);
+      state.bookQuotes.push({ id: id, text: t, title: title, author: author, page: page });
+    });
+    save(true);
+    setQuoteFilter('book');
+    buildQueue('quote', true);
+    jumpToQuote(added[0]);
+    renderDaily();
+    toast(list.length > 1 ? list.length + '문장을 책 문장에 담았어요' : '책 문장에 담았어요');
+    closeModal();
+  }
+
+  function deleteBookItem() {
+    const id = modal.bookId;
+    if (!id) return;
+    confirmDialog('이 책 문장을 지울까요?', '책 문장 목록에서 지워요.', '지우기', function () {
+      state.bookQuotes = (state.bookQuotes || []).filter(function (q) { return q.id !== id; });
+      save(true);
+      buildQueue('quote', true);
+      renderDaily();
+      toast('책 문장에서 지웠어요');
+      closeModal();
+    }, 'bookModal');
+  }
+
+  /* ── 사진 OCR · .txt 불러오기 (v2.5.0) ───────────────
+     Tesseract.js(무료)는 사진을 고를 때만 CDN에서 불러 씁니다. 사진은 어디에도 업로드되지 않고
+     이 브라우저 안에서만 읽습니다. 오프라인·오류일 때도 앱이 멈추지 않고 직접 붙여넣도록 안내합니다. */
+  function loadTesseract() {
+    if (window.Tesseract) return Promise.resolve(window.Tesseract);
+    if (ocrScriptPromise) return ocrScriptPromise;
+    ocrScriptPromise = new Promise(function (resolve, reject) {
+      let settled = false;
+      const script = document.createElement('script');
+      script.src = OCR_SCRIPT;
+      script.async = true;
+      const timer = setTimeout(function () {
+        if (settled) return; settled = true; ocrScriptPromise = null;
+        if (script.parentNode) script.parentNode.removeChild(script);
+        reject(new Error('timeout'));
+      }, 20000);
+      script.onload = function () {
+        if (settled) return; settled = true; clearTimeout(timer);
+        if (window.Tesseract) resolve(window.Tesseract);
+        else { ocrScriptPromise = null; reject(new Error('missing')); }
+      };
+      script.onerror = function () {
+        if (settled) return; settled = true; clearTimeout(timer); ocrScriptPromise = null;
+        if (script.parentNode) script.parentNode.removeChild(script);
+        reject(new Error('cdn'));
+      };
+      document.head.appendChild(script);
+    });
+    return ocrScriptPromise;
+  }
+
+  function ocrLabel(status) {
+    const s = String(status || '');
+    if (s.indexOf('loading tesseract core') === 0) return '인식 도구를 준비하고 있어요';
+    if (s.indexOf('loading language') === 0) return '한글·영문 글자 데이터를 불러오고 있어요';
+    if (s.indexOf('initializing') === 0) return '글자를 읽을 준비를 하고 있어요';
+    if (s.indexOf('recognizing text') === 0) return '글자를 읽고 있어요';
+    return '글자를 읽고 있어요';
+  }
+
+  function setOcrProgress(status, p) {
+    const box = $('bookOcrBox');
+    if (box) box.hidden = false;
+    const statusEl = $('bookOcrStatus');
+    if (statusEl) statusEl.textContent = status;
+    const pct = Math.max(0, Math.min(100, Math.round((Number(p) || 0) * 100)));
+    const pctEl = $('bookOcrPct');
+    if (pctEl) pctEl.textContent = pct + '%';
+    const fill = $('bookOcrFill');
+    if (fill) fill.style.width = pct + '%';
+  }
+
+  function hideOcrProgress() { const box = $('bookOcrBox'); if (box) box.hidden = true; }
+
+  /* OCR·파일 결과를 다듬습니다 — 줄마다 앞뒤 공백 다듬기, 빈 줄·한 글자 줄은 빼기 */
+  function cleanExtractedText(text) {
+    return String(text || '')
+      .replace(/\r/g, '')
+      .split('\n')
+      .map(function (l) { return l.replace(/[ \t]+/g, ' ').trim(); })
+      .filter(function (l) { return l.length >= 2; })
+      .join('\n')
+      .trim();
+  }
+
+  function putBookText(txt, note) {
+    const ta = $('bookModalText');
+    const cur = (ta.value || '').trim();
+    ta.value = cur ? (cur + '\n' + txt) : txt;
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+    showBookNote(note || '');
+    try { ta.focus(); ta.setSelectionRange(0, 0); ta.scrollTop = 0; } catch (e) {}
+  }
+
+  /* ── 책 페이지 사진 위 형광펜 드래그 → 그 부분만 글자 뽑기 (v2.5.0) ──
+     사진을 크게 띄워 문장 위를 마우스·터치로 드래그하면 따뜻한 형광펜 박스가 잡히고,
+     [선택 영역 글자 뽑기]를 누르면 그 부분만 offscreen 캔버스로 잘라(크롭) OCR합니다.
+     모든 처리는 이 브라우저 안에서만 이뤄지고 사진은 어디에도 올라가지 않아요. */
+  let stageFile = null;
+  let stageUrl = '';
+  const stageBoxes = [];   /* { x, y, w, h } — 사진 크기 대비 % */
+
+  function updateStageUi() {
+    const info = $('bookStageInfo');
+    const btn = $('bookStageOcr');
+    const n = stageBoxes.length;
+    if (btn) btn.disabled = n === 0 || ocrBusy;
+    if (info) info.textContent = n
+      ? n + '개 영역 선택됨 · [선택 영역 글자 뽑기]를 누르면 그 부분만 읽어요'
+      : '문장 위를 드래그하면 형광펜 영역이 잡혀요';
+  }
+
+  function renderStageBoxes() {
+    const layer = $('bookStageBoxes');
+    if (!layer) return;
+    layer.innerHTML = '';
+    stageBoxes.forEach(function (b) {
+      const el = document.createElement('div');
+      el.className = 'hl-box';
+      el.style.left = b.x + '%';
+      el.style.top = b.y + '%';
+      el.style.width = b.w + '%';
+      el.style.height = b.h + '%';
+      layer.appendChild(el);
+    });
+    updateStageUi();
+  }
+
+  function closeBookStage() {
+    const st = $('bookStage');
+    if (st) st.hidden = true;
+    stageBoxes.length = 0;
+    const layer = $('bookStageBoxes');
+    if (layer) layer.innerHTML = '';
+    if (stageUrl) { try { URL.revokeObjectURL(stageUrl); } catch (e) {} }
+    stageUrl = '';
+    stageFile = null;
+    updateStageUi();
+  }
+
+  function openBookStage(file) {
+    if (!file) return;
+    if (!/^image\//i.test(file.type || '') && !/\.(png|jpe?g|bmp|webp|gif)$/i.test(file.name || '')) {
+      showBookNote('사진 파일(.png · .jpg 등)을 골라 주세요.', true);
+      return;
+    }
+    if (stageUrl) { try { URL.revokeObjectURL(stageUrl); } catch (e) {} }
+    stageFile = file;
+    stageUrl = URL.createObjectURL(file);
+    stageBoxes.length = 0;
+    $('bookStageImg').src = stageUrl;
+    $('bookStage').hidden = false;
+    renderStageBoxes();
+    showBookNote('사진 위에서 밑줄 그은 문장을 드래그해 형광펜으로 칠해 보세요. 여러 곳을 고를 수 있어요.');
+  }
+
+  /* 고른 형광펜 영역을 원본 사진 좌표로 잘라냄 (글자 끝이 잘리지 않게 살짝 여유를 두고, 작은 글씨는 키워서 인식률을 높입니다) */
+  function cropStageBoxes() {
+    const img = $('bookStageImg');
+    const nw = img && img.naturalWidth ? img.naturalWidth : 0;
+    const nh = img && img.naturalHeight ? img.naturalHeight : 0;
+    if (!nw || !nh || !stageBoxes.length) return [];
+    const list = stageBoxes.slice().sort(function (a, b) { return (a.y - b.y) || (a.x - b.x); });
+    const out = [];
+    list.forEach(function (b) {
+      const padX = 1.0, padY = 0.8;
+      const x0 = Math.max(0, (b.x - padX) / 100 * nw);
+      const y0 = Math.max(0, (b.y - padY) / 100 * nh);
+      const x1 = Math.min(nw, (b.x + b.w + padX) / 100 * nw);
+      const y1 = Math.min(nh, (b.y + b.h + padY) / 100 * nh);
+      const sw = Math.max(8, x1 - x0);
+      const sh = Math.max(8, y1 - y0);
+      const scale = sh < 64 ? Math.min(3, Math.ceil(64 / sh)) : 1;
+      const cv = document.createElement('canvas');
+      cv.width = Math.round(sw * scale);
+      cv.height = Math.round(sh * scale);
+      const ctx = cv.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, cv.width, cv.height);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, x0, y0, sw, sh, 0, 0, cv.width, cv.height);
+      out.push(cv.toDataURL('image/png'));
+    });
+    return out;
+  }
+
+  /* 여러 이미지(사진 파일·잘라낸 캔버스)를 한 worker로 차례로 읽어 글자 배열을 돌려줍니다 */
+  function ocrSources(sources, opts) {
+    opts = opts || {};
+    if (!sources || !sources.length || ocrBusy) return Promise.resolve(null);
+    ocrBusy = true;
+    const token = ++ocrRun;
+    const btn = $('bookOcrBtn');
+    if (btn) btn.disabled = true;
+    if ($('bookStageOcr')) $('bookStageOcr').disabled = true;
+    showBookNote('');
+    setOcrProgress('사진을 준비하고 있어요', 0.02);
+    let worker = null;
+    let idx = 0;
+    const total = sources.length;
+    const suffix = opts.suffix || '';
+    const fail = function () {
+      ocrBusy = false;
+      if (btn) btn.disabled = false;
+      hideOcrProgress();
+      updateStageUi();
+      if (token !== ocrRun) return;
+      showBookNote('사진을 읽지 못했어요. 오프라인 상태이거나 글자가 흐리면 아래에 직접 복사해 붙여넣어 주세요.', true);
+    };
+    return loadTesseract().then(function (T) {
+      return T.createWorker('kor+eng', 1, {
+        logger: function (m) {
+          if (!m || token !== ocrRun) return;
+          const s = String(m.status || '');
+          const pr = Math.max(0, Math.min(1, Number(m.progress) || 0));
+          let p = 0.05;
+          if (s.indexOf('loading tesseract core') === 0) p = 0.02 + pr * 0.08;
+          else if (s.indexOf('loading language') === 0) p = 0.10 + pr * 0.25;
+          else if (s.indexOf('initializing') === 0) p = 0.35 + pr * 0.05;
+          else if (s.indexOf('recognizing text') === 0) p = 0.40 + ((idx + pr) / total) * 0.58;
+          const multi = total > 1 ? ' (' + (idx + 1) + '/' + total + ')' : '';
+          setOcrProgress(ocrLabel(s) + multi + suffix, p);
+        }
+      });
+    }).then(function (w) {
+      worker = w;
+      const out = [];
+      let chain = Promise.resolve();
+      sources.forEach(function (src, i) {
+        chain = chain.then(function () {
+          if (token !== ocrRun) return null;
+          idx = i;
+          return w.recognize(src);
+        }).then(function (res) {
+          out.push(res && res.data ? res.data.text : '');
+        });
+      });
+      return chain.then(function () { return out; });
+    }).then(function (out) {
+      ocrBusy = false;
+      if (btn) btn.disabled = false;
+      hideOcrProgress();
+      updateStageUi();
+      try { if (worker) worker.terminate(); } catch (e) {}
+      if (token !== ocrRun) return null;
+      return out;
+    }).catch(function () {
+      try { if (worker) worker.terminate(); } catch (e) {}
+      fail();
+      return null;
+    });
+  }
+
+  function appendOcrText(texts, label, extra) {
+    const joined = texts.map(cleanExtractedText).filter(Boolean).join('\n');
+    if (!joined) {
+      showBookNote('사진에서 문장을 찾지 못했어요. 글자가 또렷한 사진으로 다시 해 보거나 아래에 직접 적어 주세요.', true);
+      return false;
+    }
+    putBookText(joined, label + ' ' + joined.split('\n').length + '줄을 읽었어요.' + (extra || ' 틀린 글자가 있으면 아래에서 살짝 다듬어 주세요.'));
+    return true;
+  }
+
+  /* 선택 영역만 글자 뽑기 */
+  function runStageSelectionOcr() {
+    if (ocrBusy) return;
+    if (!stageBoxes.length) { showBookNote('먼저 사진 위에서 문장 부분을 드래그해 주세요.', true); return; }
+    const crops = cropStageBoxes();
+    if (!crops.length) { showBookNote('선택 영역을 읽지 못했어요. 사진을 다시 골라 주세요.', true); return; }
+    ocrSources(crops, { suffix: ' · 선택 영역' }).then(function (out) {
+      if (!out) return;
+      if (appendOcrText(out, '선택한 영역에서', ' 필요하면 사진에서 다른 문장을 또 드래그해 이어 붙이고, 틀린 글자는 아래에서 다듬어 주세요.')) {
+        /* 읽어 낸 영역은 비워 두어 다음에 드래그하는 부분만 새로 읽게 해요 */
+        stageBoxes.length = 0;
+        renderStageBoxes();
+      }
+    });
+  }
+
+  /* 사진 전체 글자 뽑기 */
+  function runStageAllOcr() {
+    if (ocrBusy || !stageFile) return;
+    ocrSources([stageFile], { suffix: ' · 사진 전체' }).then(function (out) {
+      if (out) appendOcrText(out, '사진 전체에서');
+    });
+  }
+
+  /* .txt 파일 읽기 — UTF-8 우선, 안 되면 윈도우 메모장의 EUC-KR(CP949)로 읽습니다 */
+  function readTextSmart(file) {
+    return new Promise(function (resolve, reject) {
+      const reader = new FileReader();
+      reader.onerror = function () { reject(new Error('read')); };
+      reader.onload = function () {
+        try {
+          const buf = reader.result;
+          let txt = '';
+          try {
+            txt = new TextDecoder('utf-8', { fatal: true }).decode(buf);
+          } catch (e) {
+            try { txt = new TextDecoder('euc-kr').decode(buf); } catch (e2) { txt = new TextDecoder('utf-8').decode(buf); }
+          }
+          resolve(txt);
+        } catch (err) { reject(err); }
+      };
+      reader.readAsArrayBuffer(file);
+    });
+  }
+
+  function runBookTxt(file) {
+    if (!file) return;
+    readTextSmart(file).then(function (txt) {
+      const clean = cleanExtractedText(txt);
+      if (!clean) {
+        showBookNote('파일에서 문장을 찾지 못했어요. 한 줄에 한 문장씩 적힌 .txt 파일을 골라 주세요.', true);
+        return;
+      }
+      putBookText(clean, '파일에서 ' + clean.split('\n').length + '줄을 불러왔어요. 아래에서 다듬은 뒤 담아 주세요.');
+    }).catch(function () {
+      showBookNote('파일을 읽지 못했어요. 메모장에서 글자를 복사해 아래에 붙여넣어 주세요.', true);
+    });
+  }
+
+  /* ── 가져오기 미리보기 (v2.5.0) ────────────────────
+     .csv · .md · .pdf에서 찾은 문장을 줄마다 체크·편집한 뒤 한 번에 담습니다. */
+  let bookImportItems = [];
+
+  function bookImportCheckedCount() {
+    return bookImportItems.filter(function (it) { return it.checked && String(it.text || '').trim().length >= 2; }).length;
+  }
+
+  function refreshBookImportUi() {
+    const c = bookImportCheckedCount();
+    const cnt = $('bookImportCount');
+    if (cnt) cnt.textContent = '선택 ' + c + ' / ' + bookImportItems.length + '문장';
+    const btn = $('bookImportSave');
+    if (btn) {
+      btn.disabled = c === 0;
+      btn.textContent = c ? '선택한 ' + c + '문장 담기' : '문장을 골라 주세요';
+    }
+  }
+
+  function renderBookImport() {
+    const list = $('bookImportList');
+    if (!list) return;
+    list.innerHTML = '';
+    bookImportItems.forEach(function (it, i) {
+      const row = document.createElement('div');
+      row.className = 'bi-row';
+      const check = document.createElement('input');
+      check.type = 'checkbox';
+      check.className = 'bi-check';
+      check.checked = !!it.checked;
+      check.setAttribute('aria-label', '이 문장 담기');
+      const main = document.createElement('div');
+      main.className = 'bi-main';
+      const ta = document.createElement('textarea');
+      ta.className = 'bi-text';
+      ta.rows = 1;
+      ta.value = it.text;
+      ta.setAttribute('aria-label', '문장');
+      const grow = function () { ta.style.height = 'auto'; ta.style.height = Math.max(24, ta.scrollHeight) + 'px'; };
+      check.addEventListener('change', function () { it.checked = check.checked; refreshBookImportUi(); });
+      ta.addEventListener('input', function () { it.text = ta.value; grow(); refreshBookImportUi(); });
+      const fields = document.createElement('div');
+      fields.className = 'bi-fields';
+      [['title', '책 제목', 'bi-title'], ['author', '저자', 'bi-author'], ['page', '쪽수', 'bi-page']].forEach(function (f) {
+        const inp = document.createElement('input');
+        inp.type = 'text';
+        inp.className = f[2];
+        inp.placeholder = f[1];
+        inp.value = it[f[0]] || '';
+        inp.setAttribute('aria-label', f[1]);
+        inp.addEventListener('input', function () { it[f[0]] = inp.value; });
+        fields.appendChild(inp);
+      });
+      main.appendChild(ta);
+      main.appendChild(fields);
+      row.appendChild(check);
+      row.appendChild(main);
+      list.appendChild(row);
+      setTimeout(grow, 0);
+    });
+    refreshBookImportUi();
+  }
+
+  function openBookImport(items, title, note) {
+    bookImportItems = items;
+    $('bookImportTitle').textContent = title;
+    const noteEl = $('bookImportNote');
+    noteEl.textContent = note || '';
+    noteEl.classList.remove('bad');
+    $('bookModalText').hidden = true;
+    $('bookModalTitleInput').parentElement.hidden = true;
+    $('bookModalActions').hidden = true;
+    $('bookModalWarn').hidden = true;
+    $('bookImport').hidden = false;
+    renderBookImport();
+    showBookNote('');
+  }
+
+  function closeBookImport() {
+    bookImportItems = [];
+    const box = $('bookImport');
+    if (box) box.hidden = true;
+    $('bookModalText').hidden = false;
+    $('bookModalTitleInput').parentElement.hidden = false;
+    $('bookModalActions').hidden = false;
+    updateBookModalCount();
+  }
+
+  function saveBookImport() {
+    const picked = bookImportItems.filter(function (it) { return it.checked && String(it.text || '').trim().length >= 2; });
+    if (!picked.length) {
+      const note = $('bookImportNote');
+      if (note) { note.textContent = '담을 문장이 없어요. 문장을 하나 이상 체크해 주세요.'; note.classList.add('bad'); }
+      return;
+    }
+    state.bookQuotes = state.bookQuotes || [];
+    const added = [];
+    picked.forEach(function (it) {
+      const id = uid('bk');
+      added.push(id);
+      state.bookQuotes.push({
+        id: id,
+        text: String(it.text).replace(/\s+/g, ' ').trim().slice(0, 220),
+        title: String(it.title || '').trim().slice(0, 60),
+        author: String(it.author || '').trim().slice(0, 40),
+        page: String(it.page || '').trim().slice(0, 16)
+      });
+    });
+    save(true);
+    setQuoteFilter('book');
+    buildQueue('quote', true);
+    jumpToQuote(added[0]);
+    renderDaily();
+    toast(picked.length + '문장을 책 문장에 담았어요');
+    closeModal();
+  }
+
+  /* ── .csv (노션 독서 기록장 내보내기) ──────────────
+     따옴표·내부 쉼표·줄바꿈 안전 처리 + BOM 제거, 한글/영문 컬럼명 자동 매핑 */
+  function parseCSV(text) {
+    const s = String(text || '').replace(/^\uFEFF/, '');
+    const rows = [];
+    let row = [], cell = '', inQ = false;
+    for (let i = 0; i < s.length; i++) {
+      const c = s[i];
+      if (inQ) {
+        if (c === '"') {
+          if (s[i + 1] === '"') { cell += '"'; i++; }
+          else inQ = false;
+        } else cell += c;
+      } else if (c === '"') inQ = true;
+      else if (c === ',') { row.push(cell); cell = ''; }
+      else if (c === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
+      else if (c === '\r') { /* skip */ }
+      else cell += c;
+    }
+    if (cell.length || row.length) { row.push(cell); rows.push(row); }
+    return rows.filter(function (r) { return r.some(function (x) { return String(x).trim() !== ''; }); });
+  }
+
+  const CSV_COLS = {
+    text: ['문장', '밑줄', '인용', '구절', '발췌', '메모', '내용', '인용문', '밑줄친문장', '밑줄 그은 문장', 'quote', 'quotes', 'text', 'sentence', 'sentences', 'highlight', 'highlights', 'excerpt', 'excerpts', 'content', 'note', 'notes'],
+    title: ['책제목', '책 제목', '책', '도서명', '도서', '책이름', '제목', 'booktitle', 'book title', 'book', 'title', 'name', '이름'],
+    author: ['저자', '작가', '글쓴이', '지은이', 'author', 'writer'],
+    page: ['쪽수', '쪽 번호', '쪽', '페이지', 'page', 'pages']
+  };
+
+  function normColName(s) {
+    return String(s || '').replace(/^\uFEFF/, '').trim().toLowerCase().replace(/[\s_\-\[\]()（）*`]/g, '');
+  }
+
+  function pickCsvColumn(headers, candidates) {
+    const norm = headers.map(normColName);
+    const nc = candidates.map(normColName);
+    for (let i = 0; i < nc.length; i++) {
+      const k = norm.indexOf(nc[i]);
+      if (k >= 0) return k;
+    }
+    for (let i = 0; i < nc.length; i++) {
+      if (nc[i].length < 2) continue;
+      for (let j = 0; j < norm.length; j++) {
+        if (norm[j] && (norm[j].indexOf(nc[i]) >= 0 || nc[i].indexOf(norm[j]) >= 0)) return j;
+      }
+    }
+    return -1;
+  }
+
+  function parseBookCsv(text) {
+    const rows = parseCSV(text);
+    if (!rows.length) return { items: [], note: 'CSV가 비어 있어요.' };
+    let headers = rows[0].map(function (h) { return String(h || '').trim(); });
+    let body = rows.slice(1);
+    let colText = pickCsvColumn(headers, CSV_COLS.text);
+    let colTitle = pickCsvColumn(headers, CSV_COLS.title);
+    let colAuthor = pickCsvColumn(headers, CSV_COLS.author);
+    let colPage = pickCsvColumn(headers, CSV_COLS.page);
+
+    /* 머리글 없이 한 컬럼짜리 목록이면 모든 줄을 문장으로 읽습니다 */
+    if (rows[0].length === 1 && colText < 0 && colTitle < 0) {
+      headers = ['문장'];
+      body = rows;
+      colText = 0; colTitle = -1; colAuthor = -1; colPage = -1;
+    }
+    /* 문장 컬럼을 못 찾으면 가장 글이 긴 컬럼을 문장으로 */
+    let guessed = '';
+    if (colText < 0 && body.length) {
+      let best = -1, bestAvg = 0;
+      for (let c = 0; c < headers.length; c++) {
+        if (c === colTitle || c === colAuthor || c === colPage) continue;
+        let sum = 0, n = 0;
+        body.slice(0, 40).forEach(function (r) {
+          const v = String(r[c] || '').trim();
+          if (/^https?:\/\//i.test(v)) return;
+          sum += v.length; n++;
+        });
+        const avg = n ? sum / n : 0;
+        if (avg > bestAvg) { bestAvg = avg; best = c; }
+      }
+      if (best >= 0 && bestAvg >= 6) { colText = best; guessed = headers[best] || ''; }
+    }
+    /* 책 제목 컬럼이 없으면 노션 페이지 제목 컬럼(이름·Name)을 책 제목으로 */
+    if (colTitle < 0) {
+      for (let c = 0; c < headers.length; c++) {
+        const h = normColName(headers[c]);
+        if (h === '이름' || h === 'name') { colTitle = c; break; }
+      }
+      if (colTitle === colText) colTitle = -1;
+    }
+    if (colText < 0) return { items: [], note: 'CSV에서 문장 컬럼을 찾지 못했어요. 문장이 들어 있는 컬럼 이름을 ‘문장’이나 ‘밑줄’로 바꿔 보세요.' };
+    const items = [];
+    const seen = {};
+    body.forEach(function (r) {
+      const t = String(r[colText] || '').replace(/\s+/g, ' ').trim();
+      if (t.length < 2 || seen[t]) return;
+      seen[t] = 1;
+      items.push({
+        text: t.slice(0, 220),
+        title: colTitle >= 0 ? String(r[colTitle] || '').trim().slice(0, 60) : '',
+        author: colAuthor >= 0 ? String(r[colAuthor] || '').trim().slice(0, 40) : '',
+        page: colPage >= 0 ? String(r[colPage] || '').trim().slice(0, 16) : '',
+        checked: true
+      });
+    });
+    const mapped = ['문장 ← ‘' + (headers[colText] || '') + '’'];
+    if (colTitle >= 0) mapped.push('책 제목 ← ‘' + (headers[colTitle] || '') + '’');
+    if (colAuthor >= 0) mapped.push('저자 ← ‘' + (headers[colAuthor] || '') + '’');
+    if (colPage >= 0) mapped.push('쪽수 ← ‘' + (headers[colPage] || '') + '’');
+    const note = '컬럼 자동 매핑: ' + mapped.join(' · ') +
+      (guessed ? ' — 문장 컬럼을 못 찾아 가장 긴 컬럼을 골랐어요.' : '.') +
+      ' 틀린 부분은 아래에서 고치고, 필요 없는 줄은 체크를 풀어 주세요.';
+    return { items: items, note: note };
+  }
+
+  function runBookCsv(file) {
+    readTextSmart(file).then(function (txt) {
+      const res = parseBookCsv(txt);
+      if (!res.items.length) { showBookNote(res.note || 'CSV에서 문장을 찾지 못했어요.', true); return; }
+      openBookImport(res.items, '📋 .csv(노션)에서 ' + res.items.length + '문장을 찾았어요', res.note);
+    }).catch(function () {
+      showBookNote('CSV 파일을 읽지 못했어요. 메모장에서 글자를 복사해 아래에 붙여넣어 주세요.', true);
+    });
+  }
+
+  /* ── .md (노션 마크다운 내보내기) ───────────────────
+     # 제목 → 책 제목 후보, > 인용구와 - 불릿을 먼저 추출(없으면 의미 있는 문단), 메타데이터 줄은 걸러냅니다 */
+  function parseNotionMd(text) {
+    const lines = String(text || '').replace(/^\uFEFF/, '').replace(/\r/g, '').split('\n');
+    let title = '', author = '', page = '';
+    const quotes = [], bullets = [], paras = [];
+    const metaRe = /^(작성일|생성일|수정일|마지막\s*편집일|날짜|상태|태그|분류|기분|평점|별점|속성|created|created\s*time|updated|status|tags?|date|rating|mood|url)\s*[:：]/i;
+    const titleKeyRe = /^(책|책\s*제목|도서|도서명|book|title)\s*[:：]\s*(.+)$/i;
+    const authorKeyRe = /^(저자|작가|글쓴이|지은이|author)\s*[:：]\s*(.+)$/i;
+    const pageKeyRe = /^(쪽수|쪽|페이지|page|pages?)\s*[:：]\s*(.+)$/i;
+    const cleanMd = function (s) {
+      return String(s || '')
+        .replace(/\*\*([^*]+)\*\*/g, '$1')
+        .replace(/__([^_]+)__/g, '$1')
+        .replace(/`([^`]+)`/g, '$1')
+        .replace(/\s+/g, ' ')
+        .trim();
+    };
+    lines.forEach(function (raw) {
+      const t = raw.replace(/\s+$/, '').trim();
+      if (!t) return;
+      const h = t.match(/^(#{1,6})\s+(.+)$/);
+      if (h) {
+        if (!title && h[1].length <= 2) title = cleanMd(h[2]);
+        return;
+      }
+      if (metaRe.test(t)) return;
+      let m = t.match(titleKeyRe);
+      if (m) { title = title || cleanMd(m[2]); return; }
+      m = t.match(authorKeyRe);
+      if (m) { author = author || cleanMd(m[2]); return; }
+      m = t.match(pageKeyRe);
+      if (m) { page = page || cleanMd(m[2]); return; }
+      if (/^(-{3,}|\*{3,}|_{3,})$/.test(t)) return;
+      if (/^!\[/.test(t) || /^\|.*\|$/.test(t)) return;
+      if (/^>\s?/.test(t)) {
+        const q = cleanMd(t.replace(/^>\s?/, ''));
+        if (q.length >= 2 && !metaRe.test(q)) quotes.push(q);
+        return;
+      }
+      m = t.match(/^[-*+]\s+(?:\[[ xX]\]\s+)?(.+)$/);
+      if (m) { const q = cleanMd(m[1]); if (q.length >= 2) bullets.push(q); return; }
+      m = t.match(/^\d+[.)]\s+(.+)$/);
+      if (m) { const q = cleanMd(m[1]); if (q.length >= 2) bullets.push(q); return; }
+      if (/^\[[^\]]+\]\([^)]+\)$/.test(t) || /^https?:\/\//i.test(t)) return;
+      paras.push(cleanMd(t));
+    });
+    let list = quotes.length ? quotes : (bullets.length ? bullets : paras.filter(function (p) { return p.length >= 8; }));
+    const seen = {};
+    list = list.map(function (s) { return s.replace(/\s+/g, ' ').trim(); }).filter(function (s) { return s.length >= 2; })
+      .filter(function (s) { if (seen[s]) return false; seen[s] = 1; return true; });
+    return { title: title, author: author, page: page, list: list, kind: quotes.length ? '인용구' : (bullets.length ? '불릿' : '문단') };
+  }
+
+  function runBookMd(file) {
+    readTextSmart(file).then(function (txt) {
+      const res = parseNotionMd(txt);
+      if (!res.list.length) {
+        showBookNote('Markdown에서 문장을 찾지 못했어요. 인용구(> ...)나 불릿(- ...)으로 적힌 파일을 골라 주세요.', true);
+        return;
+      }
+      const items = res.list.map(function (t) {
+        return {
+          text: t.slice(0, 220), title: res.title, author: res.author,
+          page: res.list.length === 1 ? res.page : '', checked: true
+        };
+      });
+      const note = 'Markdown ' + res.kind + ' ' + items.length + '개를 찾았어요.' +
+        (res.title ? ' 기본 책 제목: ' + res.title + '.' : ' 제목(# 제목)을 찾지 못했어요 — 아래에서 입력할 수 있어요.') +
+        ' 필요 없는 줄은 체크를 풀고, 틀린 글자는 아래에서 고쳐 주세요.';
+      openBookImport(items, '📝 .md(노션)에서 ' + items.length + '문장을 찾았어요', note);
+    }).catch(function () {
+      showBookNote('Markdown 파일을 읽지 못했어요. 메모장에서 글자를 복사해 아래에 붙여넣어 주세요.', true);
+    });
+  }
+
+  /* ── .pdf (PDF.js를 파일을 고를 때만 CDN에서 불러 지연 로드) ─────
+     쪽별로 글자를 뽑아 의미 있는 문장 단위로 나누고 p.N 후보를 붙입니다.
+     글자가 없는 스캔본이면 1쪽을 캔버스에 그려 사진처럼 띄워 드래그 OCR로 이어 줍니다. */
+  const PDFJS_SCRIPT = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js';
+  const PDFJS_WORKER = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+  let pdfjsPromise = null;
+
+  function loadPdfJs() {
+    if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+    if (pdfjsPromise) return pdfjsPromise;
+    pdfjsPromise = new Promise(function (resolve, reject) {
+      let settled = false;
+      const script = document.createElement('script');
+      script.src = PDFJS_SCRIPT;
+      script.async = true;
+      const timer = setTimeout(function () {
+        if (settled) return; settled = true; pdfjsPromise = null;
+        if (script.parentNode) script.parentNode.removeChild(script);
+        reject(new Error('timeout'));
+      }, 25000);
+      script.onload = function () {
+        if (settled) return; settled = true; clearTimeout(timer);
+        if (window.pdfjsLib) {
+          try { window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER; } catch (e) {}
+          resolve(window.pdfjsLib);
+        } else { pdfjsPromise = null; reject(new Error('missing')); }
+      };
+      script.onerror = function () {
+        if (settled) return; settled = true; clearTimeout(timer); pdfjsPromise = null;
+        if (script.parentNode) script.parentNode.removeChild(script);
+        reject(new Error('cdn'));
+      };
+      document.head.appendChild(script);
+    });
+    return pdfjsPromise;
+  }
+
+  /* pdf.js 텍스트 아이템(같은 줄 = 비슷한 y좌표)을 줄 단위로 이어 붙입니다 */
+  function pdfTextToLines(tc) {
+    const items = (tc && tc.items) ? tc.items.filter(function (it) { return it && it.str && String(it.str).length; }) : [];
+    const lines = [];
+    items.forEach(function (it) {
+      const y = it.transform ? it.transform[5] : 0;
+      const x = it.transform ? it.transform[4] : 0;
+      const h = Math.abs((it.transform && it.transform[3]) || it.height || 10);
+      let line = null;
+      for (let i = 0; i < lines.length; i++) {
+        if (Math.abs(lines[i].y - y) <= Math.max(2, h * 0.4)) { line = lines[i]; break; }
+      }
+      if (!line) { line = { y: y, items: [] }; lines.push(line); }
+      line.items.push({ x: x, w: it.width || 0, h: h, str: String(it.str) });
+    });
+    lines.sort(function (a, b) { return b.y - a.y; });
+    return lines.map(function (line) {
+      line.items.sort(function (a, b) { return a.x - b.x; });
+      let text = '', lastEnd = null;
+      line.items.forEach(function (it) {
+        if (lastEnd !== null && it.x - lastEnd > Math.max(1, it.h * 0.22) && !/\s$/.test(text) && !/^\s/.test(it.str)) text += ' ';
+        text += it.str;
+        lastEnd = it.x + it.w;
+      });
+      return text.replace(/\s+/g, ' ').trim();
+    }).filter(Boolean);
+  }
+
+  /* 한 쪽 글자 → 문장들 (쪽 번호·아주 짧은 머리글은 걸러냄) */
+  function pdfPageSentences(lines) {
+    const kept = lines.filter(function (l) {
+      if (/^\d{1,4}$/.test(l)) return false;
+      if (/^[-–—·•\s]+$/.test(l)) return false;
+      return l.length >= 2;
+    });
+    const flat = kept.join(' ').replace(/\s+/g, ' ').trim();
+    if (!flat) return [];
+    const parts = flat.match(/[^.!?。？！]+[.!?。？！]*[”’"')\]]*/g) || [flat];
+    return parts.map(function (s) { return s.trim(); }).filter(function (s) { return s.length >= 8; });
+  }
+
+  function runBookPdf(file) {
+    if (!file) return;
+    if (ocrBusy) return;
+    ocrBusy = true;
+    const token = ++ocrRun;
+    const btn = $('bookOcrBtn');
+    if (btn) btn.disabled = true;
+    showBookNote('');
+    setOcrProgress('PDF를 읽을 준비를 하고 있어요', 0.02);
+    let pdfDoc = null;
+    const cleanup = function () {
+      ocrBusy = false;
+      if (btn) btn.disabled = false;
+      hideOcrProgress();
+      updateStageUi();
+    };
+    const fail = function (msg) {
+      cleanup();
+      if (token !== ocrRun) return;
+      showBookNote(msg || 'PDF를 읽지 못했어요. 암호가 걸렸거나 손상된 파일이면 다른 PDF로 해 보거나, 사진으로 저장해 드래그 인식을 써 보세요.', true);
+    };
+    loadPdfJs().then(function (pdfjsLib) {
+      return file.arrayBuffer().then(function (buf) {
+        return pdfjsLib.getDocument({ data: buf }).promise;
+      });
+    }).then(function (doc) {
+      pdfDoc = doc;
+      if (token !== ocrRun) return null;
+      let title = '', author = '';
+      return doc.getMetadata().then(function (meta) {
+        const info = (meta && meta.info) || {};
+        title = String(info.Title || '').trim();
+        author = String(info.Author || '').trim();
+        if (/\.pdf$/i.test(title) || title.length > 60 || !title) title = '';
+        if (author.length > 40) author = '';
+      }, function () {}).then(function () {
+        const items = [];
+        const maxPages = Math.min(doc.numPages, 300);
+        let chain = Promise.resolve();
+        for (let p = 1; p <= maxPages; p++) {
+          (function (pn) {
+            chain = chain.then(function () {
+              if (token !== ocrRun) return null;
+              setOcrProgress('PDF ' + pn + ' / ' + doc.numPages + '쪽에서 글자를 뽑고 있어요', 0.05 + (pn / maxPages) * 0.9);
+              return doc.getPage(pn).then(function (page) {
+                return page.getTextContent();
+              }).then(function (tc) {
+                pdfPageSentences(pdfTextToLines(tc)).forEach(function (s) {
+                  if (items.length >= 400) return;
+                  items.push({ text: s.slice(0, 220), title: title, author: author, page: 'p.' + pn, checked: true });
+                });
+              }).catch(function () {});
+            });
+          })(p);
+        }
+        return chain.then(function () { return { items: items, pages: doc.numPages, maxPages: maxPages, title: title, author: author }; });
+      });
+    }).then(function (res) {
+      if (!res) { cleanup(); return null; }
+      if (token !== ocrRun) { cleanup(); return null; }
+      if (!res.items.length) {
+        /* 글자가 없는 스캔본 PDF → 1쪽을 캔버스에 그려 형광펜 드래그 OCR로 연결 */
+        return pdfDoc.getPage(1).then(function (page) {
+          const vp = page.getViewport({ scale: 2 });
+          const cv = document.createElement('canvas');
+          cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+          return page.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise.then(function () {
+            return new Promise(function (resolve) { cv.toBlob(function (blob) { resolve(blob); }, 'image/png'); });
+          });
+        }).then(function (blob) {
+          cleanup();
+          if (token !== ocrRun) return;
+          if (!blob) throw new Error('render');
+          const f = new File([blob], 'pdf-1page.png', { type: 'image/png' });
+          openBookStage(f);
+          showBookNote('이 PDF는 글자가 들어 있지 않은 스캔본 같아요. 1쪽을 사진처럼 띄웠어요 — 문장 위를 드래그해 [선택 영역 글자 뽑기]로 읽어 보세요.', false);
+        });
+      }
+      cleanup();
+      const note = 'PDF ' + res.pages + '쪽에서 ' + res.items.length + '문장을 찾았어요.' +
+        ' 쪽수(p.N)를 자동으로 붙였어요 — 틀린 글자나 필요 없는 줄은 아래에서 다듬고 체크를 풀어 주세요.' +
+        (res.pages > res.maxPages ? ' (앞 ' + res.maxPages + '쪽까지 읽었어요)' : '') +
+        (res.items.length >= 400 ? ' (앞 400문장까지 담았어요)' : '');
+      openBookImport(res.items, '📑 PDF에서 ' + res.items.length + '문장을 찾았어요', note);
+      return null;
+    }).catch(function () { fail(); });
+  }
+
+  function handleBookFile(file) {
+    if (!file) return;
+    const name = String(file.name || '').toLowerCase();
+    if (/^image\//i.test(file.type || '') || /\.(png|jpe?g|bmp|webp|gif)$/i.test(name)) openBookStage(file);
+    else if (/\.csv$/i.test(name) || /^text\/csv/i.test(file.type || '')) runBookCsv(file);
+    else if (/\.(md|markdown)$/i.test(name) || /^text\/markdown/i.test(file.type || '')) runBookMd(file);
+    else if (/\.pdf$/i.test(name) || /^application\/pdf/i.test(file.type || '')) runBookPdf(file);
+    else if (/\.txt$/i.test(name) || /^text\/plain/i.test(file.type || '')) runBookTxt(file);
+    else showBookNote('사진(.png · .jpg)이나 .txt · .csv · .md · .pdf 파일을 놓아 주세요.', true);
   }
 
   /* ── 내 용어 일괄 붙여넣기 ───────────────────────── */
@@ -1909,6 +2870,255 @@
     box.querySelectorAll('button').forEach(function (b) {
       b.classList.toggle('on', b.dataset[attr] === value);
     });
+  }
+
+  /* 문장 고르기 카테고리를 바꿉니다 — '책 문장'일 때만 ＋ 책 문장 버튼을 보여 줘요 (v2.5.0) */
+  function setQuoteFilter(filter) {
+    ui.quoteFilter = filter || 'all';
+    syncSeg($('qFilter'), 'filter', ui.quoteFilter);
+    const addBook = $('qAddBook');
+    if (addBook) addBook.hidden = ui.quoteFilter !== 'book';
+  }
+
+  /* ── 인쇄 / 따라쓰기 필사 노트 (v2.5.0) ────────────────
+     지금 고른 카테고리의 문장을 A4 필사 노트로 만들어 인쇄·PDF 저장합니다.
+     · 흐린 글씨 따라쓰기 — 원문을 연한 회색 가이드로 두고 그 위에 펜으로 따라 쓰기
+     · 보고 아래에 쓰기 — 원문은 또렷하게 위에, 아래에 손글씨용 빈 줄 1~2줄
+     · 둘 다 — 따라쓰기 줄 + 빈 줄 한 줄
+     화면 미리보기(#printPreview)와 실제 인쇄지(#printSheet)에 같은 내용을 그립니다. */
+  const PRINT_CATS = [
+    { key: 'all', label: '전체' },
+    { key: 'warm', label: '힐링 문장' },
+    { key: 'quote', label: '명언' },
+    { key: 'mine', label: '내 문장' },
+    { key: 'book', label: '책 문장' },
+    { key: 'fav', label: '즐겨찾기' }
+  ];
+  const PRINT_MODES = { trace: '흐린 글씨 따라쓰기', copy: '보고 아래에 쓰기', both: '둘 다 (따라쓰기 + 빈 줄)' };
+  const PRINT_COUNTS = { '10': 10, '20': 20, '30': 30, all: 0 };
+  const printState = { cat: 'all', mode: 'trace', count: '20', size: 'm', shuffle: false, book: 'all' };
+
+  function printCatLabel(key) {
+    for (let i = 0; i < PRINT_CATS.length; i++) if (PRINT_CATS[i].key === key) return PRINT_CATS[i].label;
+    return '전체';
+  }
+
+  function printDateLabel(d) {
+    const t = d || new Date();
+    const w = ['일', '월', '화', '수', '목', '금', '토'][t.getDay()];
+    return t.getFullYear() + '년 ' + (t.getMonth() + 1) + '월 ' + t.getDate() + '일 ' + w + '요일';
+  }
+
+  function printFileStamp(d) {
+    const t = d || new Date();
+    const p = function (n) { return String(n).padStart(2, '0'); };
+    return t.getFullYear() + '-' + p(t.getMonth() + 1) + '-' + p(t.getDate());
+  }
+
+  function printEmptyText(cat) {
+    if (cat === 'mine') return '아직 ‘내 문장’이 없어요. 힐링 문장 화면의 ＋ 내 문장으로 먼저 문장을 담아 주세요.';
+    if (cat === 'book') return '아직 ‘책 문장’이 없어요. 힐링 문장 화면에서 카테고리를 ‘책 문장’으로 고른 뒤 ＋ 책 문장으로 밑줄 그은 문장을 먼저 담아 주세요.';
+    if (cat === 'fav') return '아직 즐겨찾기한 문장이 없어요. 문장 옆 ☆를 눌러 담아 주세요.';
+    return '이 카테고리에는 인쇄할 문장이 없어요.';
+  }
+
+  /* 책 제목 목록 — 인쇄 모달에서 책별로 골라 인쇄할 때 씁니다 */
+  function printBookTitles() {
+    const seen = {};
+    const out = [];
+    (state.bookQuotes || []).forEach(function (q) {
+      const t = String(q.title || '').trim() || '제목 없는 책';
+      if (!seen[t]) { seen[t] = 1; out.push(t); }
+    });
+    return out;
+  }
+
+  /* 인쇄용 문장 목록 — 화면과 같은 순서(오늘의 순서)를 쓰고, 순서 섞기를 켜면 무작위로 섞습니다 */
+  function printPool(cat) {
+    let pool = quotePool(cat).filter(function (q) { return q && !q.empty && q.text; });
+    if (cat === 'book' && printState.book && printState.book !== 'all') {
+      pool = pool.filter(function (q) { return (String(q.title || '').trim() || '제목 없는 책') === printState.book; });
+    }
+    if (printState.shuffle) {
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const t = pool[i]; pool[i] = pool[j]; pool[j] = t;
+      }
+    }
+    return pool;
+  }
+
+  function printTagText(item) {
+    const tag = item.cat === 'book' ? '책 문장' : (item.cat === 'mine' || item.mine ? '내 문장' : (item.cat === 'healing' ? '힐링' : '명언'));
+    const src = String(item.source || '').trim();
+    if (!src) return tag;
+    if (tag === '내 문장' && src === '내 문장') return tag;
+    if (tag === '힐링' && src === '포근 문장') return tag;
+    if (src === tag) return tag;
+    return tag + ' · ' + src;
+  }
+
+  /* A4 한 줄에 들어가는 글자 수(보통/크게)로 원문이 몇 줄이 되는지 어림합니다 → 빈 줄 개수 */
+  function printEstLines(text, size) {
+    const cap = size === 'l' ? 26 : 33;
+    const len = Array.from(String(text || '')).length;
+    return Math.max(1, Math.min(2, Math.ceil(len / cap)));
+  }
+
+  function printItemHTML(item, i) {
+    const mode = printState.mode;
+    const out = [];
+    out.push('<div class="ps-item ps-mode-' + mode + (item.cat === 'book' ? ' ps-book' : '') + '">');
+    out.push('<div class="ps-body">');
+    if (mode === 'trace' || mode === 'both') out.push('<div class="ps-trace">' + escapeHtml(item.text) + '</div>');
+    if (mode === 'copy') out.push('<div class="ps-orig">' + escapeHtml(item.text) + '</div>');
+    if (mode === 'copy' || mode === 'both') {
+      const n = mode === 'both' ? 1 : printEstLines(item.text, printState.size);
+      out.push('<div class="ps-writes">');
+      for (let k = 0; k < n; k++) out.push('<i></i>');
+      out.push('</div>');
+    }
+    out.push('</div>');
+    out.push('<div class="ps-meta"><span class="ps-num">' + String(i + 1).padStart(2, '0') + '</span>' +
+      '<span class="ps-tag">' + escapeHtml(printTagText(item)) + '</span></div>');
+    out.push('</div>');
+    return out.join('');
+  }
+
+  function printSheetHTML(list, total) {
+    const catLabel = printCatLabel(printState.cat);
+    const countText = (list.length === total) ? total + '문장' : '전체 ' + total + '문장 중 ' + list.length + '문장';
+    const h = [];
+    h.push('<div class="ps-sheet sz-' + printState.size + ' ps-m-' + printState.mode + '">');
+    h.push('<div class="ps-head">');
+    h.push('<div class="ps-head-top"><span class="ps-brand">온기 타자 필사 노트</span><span class="ps-date">' + printDateLabel() + '</span></div>');
+    h.push('<div class="ps-head-main"><b class="ps-cat">' + escapeHtml(catLabel) + '</b><span class="ps-count">' + escapeHtml(countText) + ' · ' + escapeHtml(PRINT_MODES[printState.mode]) + '</span></div>');
+    h.push('</div>');
+    h.push('<div class="ps-list">' + list.map(printItemHTML).join('') + '</div>');
+    h.push('</div>');
+    return h.join('');
+  }
+
+  function chosenPrintList(pool) {
+    const n = PRINT_COUNTS[printState.count] || 0;
+    return n ? pool.slice(0, n) : pool.slice();
+  }
+
+  function refreshPrintBookPick() {
+    const block = $('printBookBlock');
+    const sel = $('printBookPick');
+    if (!block || !sel) return;
+    const show = printState.cat === 'book';
+    block.hidden = !show;
+    if (!show) return;
+    const titles = printBookTitles();
+    if (printState.book !== 'all' && titles.indexOf(printState.book) < 0) printState.book = 'all';
+    sel.innerHTML = '';
+    const all = document.createElement('option');
+    all.value = 'all'; all.textContent = '전체 책 (' + (state.bookQuotes || []).length + '문장)';
+    sel.appendChild(all);
+    titles.forEach(function (t) {
+      const o = document.createElement('option');
+      o.value = t; o.textContent = t;
+      sel.appendChild(o);
+    });
+    sel.value = printState.book || 'all';
+  }
+
+  function refreshPrintModal() {
+    refreshPrintBookPick();
+    const pool = printPool(printState.cat);
+    const list = chosenPrintList(pool);
+    const total = pool.length;
+    const catLabel = printCatLabel(printState.cat);
+    const info = $('printCatInfo');
+    const preview = $('printPreview');
+    const sheet = $('printSheet');
+    const meta = $('printPreviewMeta');
+    const go = $('printGo');
+    const pdf = $('printPdf');
+    const empty = total === 0;
+    if (go) go.disabled = empty || !list.length;
+    if (pdf) pdf.disabled = empty || !list.length;
+    if (empty) {
+      const msg = printEmptyText(printState.cat);
+      if (info) info.textContent = msg;
+      if (meta) meta.textContent = '';
+      if (preview) preview.innerHTML = '<div class="ps-sheet ps-empty"><div class="ps-empty-ico" aria-hidden="true">🖨️</div><p>' + escapeHtml(msg) + '</p></div>';
+      if (sheet) sheet.innerHTML = '';
+      return;
+    }
+    const html = printSheetHTML(list, total);
+    if (preview) preview.innerHTML = html;
+    if (sheet) sheet.innerHTML = html;
+    const scope = (printState.cat === 'book' && printState.book !== 'all') ? ' · ' + printState.book : '';
+    if (info) info.textContent = catLabel + scope + ' · ' + (list.length === total ? total + '문장 전체를 인쇄해요.' : '전체 ' + total + '문장 중 ' + list.length + '문장을 인쇄해요.');
+    if (meta) meta.textContent = 'A4 · ' + list.length + '문장' + (printState.shuffle ? ' · 순서 섞음' : '');
+    if (preview) preview.scrollTop = 0;
+  }
+
+  function syncPrintControls() {
+    syncSeg($('printCat'), 'pcat', printState.cat);
+    syncSeg($('printMode'), 'pmode', printState.mode);
+    syncSeg($('printCount'), 'pcount', printState.count);
+    syncSeg($('printSize'), 'psize', printState.size);
+    const sw = $('printShuffle');
+    if (sw) sw.checked = !!printState.shuffle;
+  }
+
+  function openPrintModal() {
+    printState.cat = ui.quoteFilter || 'all';
+    if (printState.cat === 'book' && printState.book !== 'all' && printBookTitles().indexOf(printState.book) < 0) printState.book = 'all';
+    syncPrintControls();
+    refreshPrintModal();
+    openDialog('printModal');
+    const box = $('printPreview');
+    if (box) box.scrollTop = 0;
+  }
+
+  function printDocTitle() {
+    return '온기 타자 필사 노트 - ' + printCatLabel(printState.cat) + ' ' + printFileStamp();
+  }
+
+  function printReadyList() {
+    refreshPrintModal();
+    const pool = printPool(printState.cat);
+    const list = chosenPrintList(pool);
+    if (!list.length) { toast(printEmptyText(printState.cat)); return false; }
+    return true;
+  }
+
+  /* 🖨️ 인쇄하기 — 웹은 브라우저 인쇄 창, PC(.exe)는 Electron 인쇄 창 */
+  function doPrint() {
+    if (!printReadyList()) return;
+    if (DESKTOP && DESKTOP.printPaper) {
+      DESKTOP.printPaper();
+      return;
+    }
+    const prev = document.title;
+    const restore = function () {
+      document.title = prev;
+      window.removeEventListener('afterprint', restore);
+    };
+    document.title = printDocTitle();
+    window.addEventListener('afterprint', restore);
+    setTimeout(restore, 30000);
+    try { window.print(); } catch (e) { restore(); toast('인쇄 창을 열지 못했어요'); }
+  }
+
+  /* 📄 PDF로 저장 — PC(.exe)는 파일로 바로 저장, 웹은 인쇄 창에서 'PDF로 저장' 안내 */
+  function doPDF() {
+    if (!printReadyList()) return;
+    if (DESKTOP && DESKTOP.printPDF) {
+      const name = printDocTitle() + '.pdf';
+      DESKTOP.printPDF(name).then(function (res) {
+        if (res && res.ok) toast('PDF로 저장했어요');
+        else if (!(res && res.canceled)) toast('PDF로 저장하지 못했어요');
+      }).catch(function () { toast('PDF로 저장하지 못했어요'); });
+      return;
+    }
+    toast('인쇄 창에서 ‘대상’을 ‘PDF로 저장’으로 골라 주세요');
+    doPrint();
   }
 
   /* ── 이벤트 연결 ─────────────────────────────────── */
@@ -2071,12 +3281,13 @@
     $('qFilter').addEventListener('click', function (e) {
       const b = e.target.closest('button');
       if (!b) return;
-      ui.quoteFilter = b.dataset.filter;
-      syncSeg($('qFilter'), 'filter', ui.quoteFilter);
+      setQuoteFilter(b.dataset.filter);
       buildQueue('quote', true);
       focusTypingSoon();
     });
     $('qAdd').addEventListener('click', function () { openQuoteModal(null); });
+    $('qAddBook').addEventListener('click', function () { openBookModal(null); });
+    $('qPrint').addEventListener('click', openPrintModal);
     $('qSkip').addEventListener('click', function () { nextSentence('quote'); });
     $('qFav').addEventListener('click', function (e) {
       e.stopPropagation();
@@ -2098,6 +3309,7 @@
     });
     $('dqHeal').addEventListener('click', function () { practiceDaily('healing'); });
     $('dqQuote').addEventListener('click', function () { practiceDaily('quote'); });
+    $('dqBook').addEventListener('click', function () { practiceDaily('book'); });
     $('qNext').addEventListener('click', function () { nextSentence('quote'); });
     $('qPad').addEventListener('mousedown', function (e) {
       if (e.target.closest('button')) return;
@@ -2110,9 +3322,153 @@
     $('qModalSave').addEventListener('click', saveQuoteModal);
     $('qModalDelete').addEventListener('click', deleteQuoteItem);
     $('qModalFetch').addEventListener('click', fetchFromLink);
+    $('bookModalCancel').addEventListener('click', closeModal);
+    $('bookModalSave').addEventListener('click', saveBookModal);
+    $('bookModalDelete').addEventListener('click', deleteBookItem);
+    $('bookImportCancel').addEventListener('click', closeBookImport);
+    $('bookImportSave').addEventListener('click', saveBookImport);
+    $('bookModalText').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveBookModal(); }
+    });
+    $('bookModalText').addEventListener('input', function () {
+      $('bookModalWarn').hidden = true;
+      updateBookModalCount();
+    });
+    $('bookModalTitleInput').addEventListener('input', function () { $('bookModalWarn').hidden = true; });
+    $('bookOcrBtn').addEventListener('click', function () {
+      const inp = $('bookOcrFile');
+      inp.value = '';
+      inp.click();
+    });
+    $('bookOcrFile').addEventListener('change', function (e) {
+      const f = e.target.files && e.target.files[0];
+      if (f) openBookStage(f);
+      e.target.value = '';
+    });
+    $('bookTxtBtn').addEventListener('click', function () {
+      const inp = $('bookTxtFile');
+      inp.value = '';
+      inp.click();
+    });
+    $('bookTxtFile').addEventListener('change', function (e) {
+      const f = e.target.files && e.target.files[0];
+      if (f) handleBookFile(f);
+      e.target.value = '';
+    });
+    const bookBox = $('bookModal');
+    bookBox.addEventListener('dragover', function (e) {
+      e.preventDefault();
+      bookBox.classList.add('dragging');
+    });
+    bookBox.addEventListener('dragleave', function (e) {
+      if (!bookBox.contains(e.relatedTarget)) bookBox.classList.remove('dragging');
+    });
+    bookBox.addEventListener('drop', function (e) {
+      e.preventDefault();
+      bookBox.classList.remove('dragging');
+      const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (f) handleBookFile(f);
+    });
+
+    /* 책 페이지 사진 위 형광펜(드래그) 선택 — 마우스·터치 모두 pointer 이벤트로 처리 */
+    const stageView = $('bookStageView');
+    const boxesLayer = $('bookStageBoxes');
+    let hlDrag = null;
+    const pct = function (v) { return Math.max(0, Math.min(100, v)); };
+    stageView.addEventListener('pointerdown', function (e) {
+      if ($('bookStage').hidden) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      const r = stageView.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      const sx = pct(((e.clientX - r.left) / r.width) * 100);
+      const sy = pct(((e.clientY - r.top) / r.height) * 100);
+      hlDrag = { id: e.pointerId, sx: sx, sy: sy };
+      try { stageView.setPointerCapture(e.pointerId); } catch (err) {}
+      const draft = document.createElement('div');
+      draft.className = 'hl-box draft';
+      boxesLayer.appendChild(draft);
+      hlDrag.el = draft;
+      e.preventDefault();
+    });
+    stageView.addEventListener('pointermove', function (e) {
+      if (!hlDrag || e.pointerId !== hlDrag.id) return;
+      const r = stageView.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      const x = pct(((e.clientX - r.left) / r.width) * 100);
+      const y = pct(((e.clientY - r.top) / r.height) * 100);
+      const box = { x: Math.min(hlDrag.sx, x), y: Math.min(hlDrag.sy, y), w: Math.abs(x - hlDrag.sx), h: Math.abs(y - hlDrag.sy) };
+      hlDrag.box = box;
+      if (hlDrag.el) {
+        hlDrag.el.style.left = box.x + '%';
+        hlDrag.el.style.top = box.y + '%';
+        hlDrag.el.style.width = box.w + '%';
+        hlDrag.el.style.height = box.h + '%';
+      }
+    });
+    const endHlDrag = function (e) {
+      if (!hlDrag || (e && e.pointerId !== undefined && e.pointerId !== hlDrag.id)) return;
+      const box = hlDrag.box;
+      if (hlDrag.el && hlDrag.el.parentNode) hlDrag.el.parentNode.removeChild(hlDrag.el);
+      try { stageView.releasePointerCapture(hlDrag.id); } catch (err) {}
+      hlDrag = null;
+      if (box && box.w >= 3 && box.h >= 1.2) {
+        stageBoxes.push(box);
+        renderStageBoxes();
+      }
+    };
+    stageView.addEventListener('pointerup', endHlDrag);
+    stageView.addEventListener('pointercancel', endHlDrag);
+    $('bookStageClear').addEventListener('click', function () {
+      stageBoxes.length = 0;
+      renderStageBoxes();
+    });
+    $('bookStageClose').addEventListener('click', closeBookStage);
+    $('bookStageAll').addEventListener('click', runStageAllOcr);
+    $('bookStageOcr').addEventListener('click', runStageSelectionOcr);
     $('pasteCancel').addEventListener('click', closeModal);
     $('pasteSave').addEventListener('click', savePasteModal);
     $('pasteText').addEventListener('input', updatePasteCount);
+
+    /* 인쇄 / 따라쓰기 모달 */
+    $('printCancel').addEventListener('click', closeModal);
+    $('printGo').addEventListener('click', doPrint);
+    $('printPdf').addEventListener('click', doPDF);
+    $('printCat').addEventListener('click', function (e) {
+      const b = e.target.closest('button');
+      if (!b) return;
+      printState.cat = b.dataset.pcat;
+      syncPrintControls();
+      refreshPrintModal();
+    });
+    $('printMode').addEventListener('click', function (e) {
+      const b = e.target.closest('button');
+      if (!b) return;
+      printState.mode = b.dataset.pmode;
+      syncPrintControls();
+      refreshPrintModal();
+    });
+    $('printCount').addEventListener('click', function (e) {
+      const b = e.target.closest('button');
+      if (!b) return;
+      printState.count = b.dataset.pcount;
+      syncPrintControls();
+      refreshPrintModal();
+    });
+    $('printSize').addEventListener('click', function (e) {
+      const b = e.target.closest('button');
+      if (!b) return;
+      printState.size = b.dataset.psize;
+      syncPrintControls();
+      refreshPrintModal();
+    });
+    $('printShuffle').addEventListener('change', function (e) {
+      printState.shuffle = !!e.target.checked;
+      refreshPrintModal();
+    });
+    $('printBookPick').addEventListener('change', function (e) {
+      printState.book = e.target.value || 'all';
+      refreshPrintModal();
+    });
     $('confirmCancel').addEventListener('click', function () {
       const back = modal.returnTo;
       modal.returnTo = null;
@@ -2364,6 +3720,14 @@
     applyOpacity(state.settings.opacity || 100);
     $('verNum').textContent = APP_VERSION;
     if (!DESKTOP) $('pinBlock').hidden = true;   /* PC 앱에서만 쓰는 기능 */
+    const printNote = $('printNote');
+    if (printNote) {
+      printNote.textContent = (DESKTOP && DESKTOP.printPDF)
+        ? '🖨️ 인쇄하기로 종이에 인쇄하거나, 📄 PDF로 저장을 눌러 파일로 바로 저장해요. (A4 필사 노트)'
+        : '인쇄 창에서 ‘대상’을 ‘PDF로 저장’으로 고르면 PDF 파일로도 받을 수 있어요. (A4 필사 노트)';
+    }
+    const addBook = $('qAddBook');
+    if (addBook) addBook.hidden = ui.quoteFilter !== 'book';
     else {
       const foot = document.querySelector('.set-foot');
       if (foot) foot.textContent = '온기 타자 v' + APP_VERSION + ' PC · 내 데이터는 이 PC에만';

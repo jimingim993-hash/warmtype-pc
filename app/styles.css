@@ -270,7 +270,8 @@ button:disabled { cursor: default; opacity: 0.45; }
   gap: 6px;
   flex: 0 0 auto;
   min-height: 30px;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
+  row-gap: 6px;
 }
 
 .seg {
@@ -1402,6 +1403,267 @@ kbd {
   padding: 6px 9px;
 }
 .modal-hint.bad { color: var(--bad); background: var(--bad-soft); }
+
+/* ══════════════════════════════════════════════════════
+   온기 타자 v2.5.0 — 책 문장 · 인쇄 / 따라쓰기 필사 노트
+   ══════════════════════════════════════════════════════ */
+
+/* 필터 줄의 인쇄 버튼 — 따뜻한 테두리로 살짝 눈에 띄게 */
+.btn.print-entry {
+  border: 1px solid var(--line-strong);
+  background: var(--card);
+  color: var(--accent-2);
+  box-shadow: var(--shadow-sm);
+}
+.btn.print-entry:hover { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-2); }
+
+/* 책 문장 — 오늘의 추천 세 번째 줄 */
+.dc-tag.book { color: #8b6f47; background: rgba(160, 128, 85, 0.16); }
+
+/* 책 문장 추가/편집 모달 */
+.modal.book-modal { width: min(520px, 94vw); max-height: 93vh; overflow-y: auto; overscroll-behavior: contain; }
+@media (max-height: 720px) {
+  .book-stage-view img { max-height: 30vh; }
+  .book-import-list { max-height: 140px; }
+}
+.modal.book-modal.dragging { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft), var(--shadow); }
+.book-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 2px 0 8px; }
+.book-tools .btn.tiny {
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink-2);
+  font-weight: 600;
+}
+.book-tools .btn.tiny:hover { border-color: var(--accent); color: var(--accent-2); background: var(--accent-soft); }
+.book-drop-hint { font-size: 9.5px; color: var(--ink-3); }
+.book-ocr { margin: 0 0 8px; padding: 7px 9px; border-radius: 9px; background: var(--accent-soft); }
+.book-ocr-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 10.5px; color: var(--ink-2); }
+.book-ocr-top b { color: var(--accent-2); font-variant-numeric: tabular-nums; }
+.book-ocr-bar { height: 5px; border-radius: 999px; background: rgba(122, 97, 76, 0.14); overflow: hidden; margin-top: 5px; }
+.book-ocr-bar i { display: block; height: 100%; width: 0%; border-radius: 999px; background: linear-gradient(90deg, var(--accent) 0%, var(--accent-2) 100%); transition: width 0.2s ease; }
+.book-grid { display: flex; gap: 6px; flex-wrap: wrap; }
+.book-grid input { flex: 1 1 120px; min-width: 0; }
+.book-grid #bookModalPage { flex: 0 1 108px; }
+.book-hint { margin-top: 8px; }
+
+/* 책 페이지 사진 — 형광펜 드래그 선택 */
+.book-stage { margin: 0 0 9px; padding: 8px; border-radius: 11px; background: var(--bg); border: 1px solid var(--line); }
+.book-stage-head { display: flex; align-items: center; gap: 4px; margin-bottom: 6px; }
+.book-stage-title { flex: 1 1 auto; font-size: 10.5px; font-weight: 700; color: var(--ink-2); }
+.book-stage-view {
+  position: relative;
+  display: block;
+  margin: 0 auto;
+  width: fit-content;
+  max-width: 100%;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #f1ece3;
+  box-shadow: 0 2px 10px rgba(60, 45, 30, 0.12);
+}
+.book-stage-view img {
+  display: block;
+  max-width: 100%;
+  max-height: 42vh;
+  width: auto;
+  height: auto;
+  user-select: none;
+  -webkit-user-drag: none;
+  pointer-events: none;
+}
+.book-stage-boxes { position: absolute; inset: 0; pointer-events: none; }
+.hl-box {
+  position: absolute;
+  background: rgba(255, 197, 110, 0.42);
+  border: 1.5px solid rgba(201, 127, 82, 0.88);
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35) inset;
+  pointer-events: none;
+}
+.hl-box.draft { background: rgba(255, 205, 120, 0.3); border-style: dashed; }
+.book-stage-foot { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 7px; }
+.book-stage-info { font-size: 9.5px; color: var(--ink-3); flex: 1 1 100%; }
+.book-stage-foot .btn.tiny { border: 1px solid var(--line); background: var(--card); color: var(--ink-2); }
+.book-stage-foot .btn.tiny:hover { border-color: var(--accent); color: var(--accent-2); }
+.book-stage-foot .btn.tiny.primary { background: linear-gradient(180deg, var(--accent) 0%, var(--accent-2) 100%); color: #fff; border-color: transparent; }
+.book-stage-foot .btn.tiny.primary:disabled { opacity: 0.4; }
+
+/* 파일에서 찾은 문장 미리보기(.csv · .md · .pdf) */
+.book-import { margin: 8px 0 0; border: 1px solid var(--line); border-radius: 11px; background: var(--bg); padding: 8px 8px 6px; }
+.book-import-head { display: flex; align-items: center; gap: 6px; }
+.book-import-head b { font-size: 11px; color: var(--ink); }
+.book-import-count { font-size: 10px; font-weight: 700; color: var(--accent-2); white-space: nowrap; }
+.book-import-note { margin: 4px 0 6px; font-size: 9.5px; color: var(--ink-3); line-height: 1.45; }
+.book-import-note.bad { color: var(--bad); }
+.book-import-list { max-height: 190px; overflow: auto; display: flex; flex-direction: column; gap: 5px; padding-right: 2px; }
+.bi-row { display: flex; align-items: flex-start; gap: 6px; padding: 6px 7px; border-radius: 8px; background: var(--card-solid); border: 1px solid var(--line); }
+.bi-check { margin-top: 3px; accent-color: var(--accent); width: 14px; height: 14px; flex: 0 0 auto; }
+.bi-main { flex: 1 1 auto; min-width: 0; }
+/* .modal.tall textarea(내 문장 입력칸)의 min-height 132px 보다 우선하도록 specificity 를 높임 */
+.modal.book-modal .bi-text { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); padding: 4px 6px; font-size: 11px; line-height: 1.45; resize: none; overflow: hidden; min-height: 24px; max-height: none; outline: none; }
+.modal.book-modal .bi-text:focus { border-color: var(--accent); }
+.bi-fields { display: flex; gap: 4px; margin-top: 4px; }
+.bi-fields input { flex: 1 1 0; min-width: 0; border: 1px solid var(--line); border-radius: 6px; background: transparent; padding: 3px 5px; font-size: 10px; outline: none; }
+.bi-fields input.bi-title { flex: 1.5 1 0; }
+.bi-fields input.bi-page { flex: 0 1 64px; }
+.bi-fields input:focus { border-color: var(--accent); }
+.book-import .modal-actions { margin-top: 8px; }
+
+/* 인쇄 모달 */
+.modal.print-modal {
+  width: min(560px, 94vw);
+  max-height: min(92vh, 760px);
+  display: flex;
+  flex-direction: column;
+  padding: 16px 16px 12px;
+  overflow: hidden;
+}
+.print-modal .pm-head { flex: 0 0 auto; }
+.print-modal .pm-scroll { overflow: auto; min-height: 0; margin: 2px -4px 0; padding: 0 4px 2px; }
+.pm-block { margin-top: 9px; }
+.pm-block h3 { margin: 0 0 5px; font-size: 10.5px; font-weight: 700; color: var(--ink-2); letter-spacing: 0.01em; }
+.pm-seg { display: flex; flex-wrap: wrap; width: 100%; }
+.pm-seg button { flex: 1 1 auto; padding: 5px 7px; font-size: 11px; }
+.pm-grid2 { display: flex; gap: 10px; flex-wrap: wrap; }
+.pm-grid2 .pm-block { flex: 1 1 180px; min-width: 0; }
+.pm-shuffle { margin-top: 9px; font-size: 10.5px; }
+.pm-info { margin: 5px 0 0; font-size: 10px; color: var(--ink-3); line-height: 1.45; }
+.pm-preview-head { display: flex; align-items: baseline; gap: 6px; margin: 11px 0 5px; font-size: 10.5px; font-weight: 700; color: var(--ink-2); }
+.pm-preview-head span { font-size: 9.5px; font-weight: 500; color: var(--ink-3); }
+.pm-preview {
+  max-height: 236px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: #efe9e0;
+  padding: 10px;
+}
+[data-theme="midnight"] .pm-preview { background: #17151a; }
+.pm-preview .ps-sheet {
+  border-radius: 6px;
+  box-shadow: 0 2px 10px rgba(60, 45, 30, 0.14);
+  padding: 16px 18px 18px;
+  margin: 0 auto;
+  max-width: 720px;
+}
+.print-modal .modal-hint { margin-top: 8px; font-size: 10px; }
+.print-modal .modal-actions { flex: 0 0 auto; margin-top: 9px; }
+
+/* 필사 노트(A4) — 화면 미리보기와 인쇄에 함께 쓰는 모양 */
+.ps-sheet {
+  --ps-fs: 15px;
+  --ps-lh: 1.78;
+  --ps-wline: 28px;
+  background: #ffffff;
+  color: #2f2924;
+  font-family: "Pretendard Variable", Pretendard, "Malgun Gothic", "맑은 고딕",
+    "Apple SD Gothic Neo", "Noto Sans KR", system-ui, -apple-system, sans-serif;
+  line-height: 1.5;
+  word-break: keep-all;
+  text-align: left;
+}
+.ps-sheet.sz-l { --ps-fs: 18px; --ps-wline: 32px; }
+.ps-head { border-bottom: 2px solid #3b332e; padding-bottom: 7px; margin-bottom: 4px; }
+.ps-head-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.ps-brand { font-size: 12px; font-weight: 800; color: #c97f52; letter-spacing: 0.02em; }
+.ps-date { font-size: 11px; color: #8a7b70; }
+.ps-head-main { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-top: 3px; }
+.ps-cat { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; color: #3b332e; }
+.ps-count { font-size: 11.5px; color: #8a7b70; }
+.ps-item { padding: 10px 0 8px; border-bottom: 1px dashed #e6dccf; break-inside: avoid; page-break-inside: avoid; }
+.ps-item:last-child { border-bottom: 0; }
+.ps-trace {
+  font-size: var(--ps-fs);
+  line-height: var(--ps-lh);
+  color: #c9bfb2;
+  letter-spacing: 0.05em;
+  font-weight: 500;
+  padding-bottom: 2px;
+  border-bottom: 1px dashed #ded4c6;
+}
+.ps-orig {
+  font-size: var(--ps-fs);
+  line-height: var(--ps-lh);
+  color: #2f2924;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.ps-writes { margin-top: 6px; }
+.ps-writes i { display: block; height: var(--ps-wline); border-bottom: 1px solid #d8cdbf; }
+.ps-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; }
+.ps-num { font-size: 10.5px; font-weight: 700; color: #c97f52; font-variant-numeric: tabular-nums; }
+.ps-tag { font-size: 10px; color: #9a8c7e; }
+.ps-empty { padding: 26px 18px; text-align: center; color: #8a7b70; border-radius: 6px; }
+.ps-empty-ico { font-size: 26px; margin-bottom: 6px; }
+.ps-empty p { margin: 0; font-size: 12px; line-height: 1.6; }
+
+/* 인쇄 전용 — 화면에서는 숨기고 인쇄·PDF 저장할 때만 보여요 */
+#printSheet { display: none; }
+
+@media print {
+  @page { size: A4 portrait; margin: 13mm 14mm 14mm; }
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+  html, body {
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    display: block !important;
+    background: #ffffff !important;
+  }
+  body {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    color: #2f2924 !important;
+  }
+  body.desktop { background: #ffffff !important; }
+  body > *:not(#printSheet) { display: none !important; }
+  #printSheet { display: block !important; }
+  #printSheet .ps-sheet {
+    --ps-fs: 13.5pt;
+    --ps-wline: 12mm;
+    background: #ffffff !important;
+    color: #2f2924 !important;
+    font-size: 10pt;
+    line-height: 1.5;
+    padding: 0 !important;
+    margin: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    max-width: none !important;
+    width: auto !important;
+  }
+  #printSheet .ps-sheet.sz-l { --ps-fs: 17pt; --ps-wline: 15mm; }
+  #printSheet .ps-head {
+    border-bottom: 1.6pt solid #3b332e !important;
+    padding-bottom: 4mm;
+    margin-bottom: 2mm;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+  #printSheet .ps-brand { color: #c97f52 !important; font-size: 11pt; }
+  #printSheet .ps-date { font-size: 9.5pt; color: #6f655c !important; }
+  #printSheet .ps-cat { font-size: 20pt; }
+  #printSheet .ps-count { font-size: 10pt; color: #6f655c !important; }
+  #printSheet .ps-item {
+    padding: 4.2mm 0 4mm;
+    border-bottom: 0.6pt dashed #e2d8cb !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  #printSheet .ps-item:last-child { border-bottom: 0 !important; }
+  #printSheet .ps-trace { color: #c4b9ab !important; border-bottom: 0.7pt dashed #d9cfc1 !important; }
+  #printSheet .ps-orig { color: #2f2924 !important; }
+  #printSheet .ps-writes { margin-top: 2mm; }
+  #printSheet .ps-writes i { border-bottom: 0.8pt solid #cfc4b6 !important; }
+  #printSheet .ps-num { font-size: 8.5pt; color: #c97f52 !important; }
+  #printSheet .ps-tag { font-size: 8pt; color: #7d7266 !important; }
+}
 
 /* ══════════════════════════════════════════════════════
    온기 타자 PC 위젯 (.exe) — 창 크기·미니 바·업데이트 안내

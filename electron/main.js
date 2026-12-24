@@ -10,7 +10,7 @@
    · 화면은 app/ 의 내장 파일만 씁니다 (서버 없음)
    ========================================================================= */
 
-const { app, BrowserWindow, ipcMain, Menu, Tray, nativeImage, screen, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, Menu, Tray, nativeImage, screen, shell, dialog } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 
@@ -513,6 +513,45 @@ function registerIpc() {
       return { ok: true };
     } catch (err) {
       return { ok: false };
+    }
+  });
+
+  /* ── 인쇄 · PDF 저장 (v1.1.0) ─────────────────────────────────────
+     화면의 @media print 규칙이 필사 노트(#printSheet)만 남기고 UI를 숨깁니다.
+     · print:paper — Windows 인쇄 창(종이 또는 Microsoft Print to PDF)
+     · print:pdf   — 저장 위치를 물어 printToPDF 로 바로 파일 저장 */
+  ipcMain.on('print:paper', function () {
+    if (!win || win.isDestroyed()) return;
+    try {
+      win.webContents.print({ silent: false, printBackground: true, pageSize: 'A4' }, function (ok, reason) {
+        if (!ok && reason && !/cancel/i.test(String(reason))) {
+          try { win.webContents.send('print:result', { ok: false, reason: String(reason) }); } catch (e) { /* ignore */ }
+        }
+      });
+    } catch (err) { /* 인쇄 창을 못 열어도 앱은 계속 돕니다 */ }
+  });
+  ipcMain.handle('print:pdf', async function (_e, opts) {
+    if (!win || win.isDestroyed()) return { ok: false, canceled: true };
+    let name = String((opts && opts.name) || '온기 타자 필사 노트.pdf')
+      .replace(/[\\/:*?"<>|\r\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 90);
+    if (!name) name = '온기 타자 필사 노트';
+    if (!/\.pdf$/i.test(name)) name += '.pdf';
+    try {
+      const res = await dialog.showSaveDialog(win, {
+        title: 'PDF로 저장',
+        defaultPath: path.join(app.getPath('documents'), name),
+        filters: [{ name: 'PDF 문서', extensions: ['pdf'] }]
+      });
+      if (!res || res.canceled || !res.filePath) return { ok: false, canceled: true };
+      const data = await win.webContents.printToPDF({
+        printBackground: true,
+        preferCSSPageSize: true,
+        pageSize: 'A4'
+      });
+      fs.writeFileSync(res.filePath, data);
+      return { ok: true, path: res.filePath };
+    } catch (err) {
+      return { ok: false, error: String((err && err.message) || err) };
     }
   });
 }

@@ -41,6 +41,10 @@ contextBridge.exposeInMainWorld('typingWidget', {
     ipcRenderer.on('update:status', function (_e, s) { cb(s || { stage: 'idle' }); });
   },
 
+  /* 인쇄 · PDF 저장 (v1.1.0) */
+  printPaper: function () { ipcRenderer.send('print:paper'); },
+  printPDF: function (name) { return ipcRenderer.invoke('print:pdf', { name: String(name || '') }); },
+
   /* 앱 정보 */
   ready: function () { ipcRenderer.send('app:ready'); },
   version: function () { return ipcRenderer.invoke('app:version'); },

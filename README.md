@@ -1,15 +1,15 @@
-# 온기 타자 (WarmType) PC 위젯 (v1.0.2)
+# 온기 타자 (WarmType) PC 위젯 (v1.1.0)
 
 > 마음에 온기를 한 문장씩. 하루 몇 분, 타자 연습으로 쉬어 가는 작은 위젯입니다.
 
 집중과 힐링, 한글 타자 연습 — **크기를 내 마음대로 바꾸는 데스크톱 타자 위젯**.
-공용 웹 버전 `온기 타자 v2.4.2`(`typing-widget-open`)의 화면과 기능을 그대로 담고,
+공용 웹 버전 `온기 타자 v2.5.0`(`typing-widget-open`)의 화면과 기능을 그대로 담고,
 PC 위젯에 필요한 창 크기·항상 위·자동 업데이트를 더했습니다.
 
 - 웹(무료 체험): <https://jimingim993-hash.github.io/typing-widget-open/>
-- PC 위젯 내려받기: <https://github.com/jimingim993-hash/warmtype-pc/releases/tag/v1.0.2>
-  - `WarmType-Setup-1.0.2.exe` 설치본(자동 업데이트 대상) · `WarmType-1.0.2-portable.exe` 포터블
-  - 이전 버전: <https://github.com/jimingim993-hash/warmtype-pc/releases/tag/v1.0.1> · <https://github.com/jimingim993-hash/warmtype-pc/releases/tag/v1.0.0>
+- PC 위젯 내려받기: <https://github.com/jimingim993-hash/warmtype-pc/releases/tag/v1.1.0>
+  - `WarmType-Setup-1.1.0.exe` 설치본(자동 업데이트 대상) · `WarmType-1.1.0-portable.exe` 포터블
+  - 이전 버전: <https://github.com/jimingim993-hash/warmtype-pc/releases/tag/v1.0.2> · <https://github.com/jimingim993-hash/warmtype-pc/releases/tag/v1.0.1> · <https://github.com/jimingim993-hash/warmtype-pc/releases/tag/v1.0.0>
 - 저장소: <https://github.com/jimingim993-hash/warmtype-pc> (public — 자동 업데이트가 릴리스를 읽어야 해서 공개)
 
 ## 창 크기 (핵심)
@@ -35,6 +35,10 @@ PC 위젯에 필요한 창 크기·항상 위·자동 업데이트를 더했습�
 - **연속 출석 · 가상 원고료**(글자 수 × 단가 × 속도 배율, 최대 3배) · 목표 타수 · 즐겨찾기.
 - **테마 3종**(크림·밤하늘·포근 민트), 글자 크기, 투명도, 타건음.
 - **기록**: 오늘/누적 시간, 최고 타수, 정확도, 완료 문장, 최근 7일.
+- **책 문장(책 밑줄)**: 책에서 밑줄 그은 문장을 책 제목·저자·쪽수와 함께 담아 타자 연습·즐겨찾기·인쇄까지 다른 문장과 똑같이 씁니다. (v1.1.0)
+  - 📸 사진으로 글자 인식 — 책 페이지 사진을 올려 문장 위를 드래그하면 형광펜 영역이 잡히고, 그 부분만 잘라(크롭) Tesseract.js(`kor+eng`)로 읽습니다. 전체 사진 글자 뽑기·드래그 영역 여러 곳 고르기도 지원. Tesseract.js는 사진을 고를 때만 CDN에서 지연 로드되고 사진은 어디에도 올라가지 않습니다.
+  - 📄 파일 불러오기 — `.txt` · `.csv`(노션 독서 기록장 내보내기, 컬럼 자동 매핑) · `.md`(노션 마크다운: `# 제목`·`> 인용구`·`- 불릿`) · `.pdf`(PDF.js 지연 로드, 쪽별 문장 추출 + `p.N` 자동 후보; 글자 없는 스캔본은 1쪽을 사진처럼 띄워 드래그 OCR로 연결). 미리보기에서 체크·편집 후 일괄 저장.
+- **🖨️ 인쇄 / 따라쓰기**: 지금 고른 카테고리(`전체`·`힐링 문장`·`명언`·`내 문장`·`책 문장`·`★ 즐겨찾기`)로 A4 필사 노트를 만들어 인쇄하거나 PDF로 저장. 쓰기 방식 3종(흐린 글씨 따라쓰기·보고 아래에 쓰기·둘 다), 문장 수 10/20/30/전체, 순서 섞기, 글씨 크기 보통/크게, 책 문장은 책 제목별 고르기. PC 앱은 `📄 PDF로 저장`으로 파일로 바로 저장합니다. (v1.1.0)
 - **내 데이터 내보내기/가져오기(.json)** — 서버로 보내지 않고 이 PC에만 저장.
 
 ### 공부메이트에서 가져온 PC 위젯 기본 기능
@@ -54,7 +58,7 @@ studytype-pc/
 ├─ app/                    # 화면(정적 파일 그대로, 서버 없음)
 │  ├─ index.html           # 미니 바 · 크기 메뉴 · 업데이트 띠 · 넓게 요약 패널
 │  ├─ styles.css           # PC 위젯 크기별 반응형 (340~820px)
-│  ├─ app.js               # v2.4.2 기능 + 창 프리셋/미니/업데이트 다리
+│  ├─ app.js               # v2.5.0 기능 + 창 프리셋/미니/업데이트 다리
 │  ├─ data.js  audio.js    # 문장 130개 · 효과음
 │  └─ icons/
 ├─ electron/
@@ -82,18 +86,18 @@ npm start
 
 ```bash
 npm run dist
-# dist/WarmType-Setup-1.0.2.exe      (설치본 · 자동 업데이트 대상)
-# dist/WarmType-1.0.2-portable.exe   (포터블 · 자동 업데이트 없음)
+# dist/WarmType-Setup-1.1.0.exe      (설치본 · 자동 업데이트 대상)
+# dist/WarmType-1.1.0-portable.exe   (포터블 · 자동 업데이트 없음)
 # dist/latest.yml                     (업데이트 정보)
 ```
 
-새 버전을 낼 때는 `package.json` 의 `version` 을 올리고 같은 이름의 태그(예: `v1.0.2`)를 밀면
+새 버전을 낼 때는 `package.json` 의 `version` 을 올리고 같은 이름의 태그(예: `v1.1.0`)를 밀면
 Actions 가 빌드해 Releases 에 **바로 공개**합니다(`publish.releaseType: release`).
 
 ## GitHub Releases 자동 업데이트 준비
 
 1. GitHub 저장소: `jimingim993-hash/warmtype-pc` (만들어 둠, `package.json > build.publish` 와 이름 일치)
-2. `v1.0.2` 태그를 밀면 `.github/workflows/release.yml` 이
+2. `v1.1.0` 태그를 밀면 `.github/workflows/release.yml` 이
    Windows 러너에서 NSIS + 포터블을 만들어 Releases 에 올리고 `latest.yml` 을 함께 게시합니다.
 3. 설치본 사용자는 앱을 켤 때 자동으로 새 버전을 확인합니다.
 
@@ -112,6 +116,7 @@ Actions 가 빌드해 Releases 에 **바로 공개**합니다(`publish.releaseTy
 ```bash
 node tools/verify.mjs        # 구문·구조·원본 기능 보존 (CI 에서도 실행)
 node tools/test-main.mjs     # Electron 없이 창 프리셋·저장/복원·F5·Alt+1/2/3 로직
+python3 tools/test-print-book.py   # 책 문장(추가·OCR 드래그·csv/md/pdf·편집·삭제) + 인쇄/따라쓰기(A4 PDF) 검수
 python3 tools/qa-live.py     # 440×660 / 820×600 / 360×560 / 340×420 / 미니 바 + 콘솔 오류 0
 ```
 
@@ -123,6 +128,7 @@ python3 tools/qa-live.py     # 440×660 / 820×600 / 360×560 / 340×420 / 미�
   (`.github/workflows/release.yml` 이 Windows 러너에서 NSIS + 포터블을 만들어 Releases 에 올립니다)
 - ~~내 문장 날짜별 순서 셔플 + 담은 문장 바로 연습~~ → `v1.0.1` (2026-12-10)
 - ~~엔터로 (덜 쳐도·틀려도) 완료하고 다음 문장~~ → `v1.0.2` (2026-12-10)
+- ~~책 문장(책 밑줄)·사진 드래그 OCR·csv/md/pdf 불러오기·인쇄/따라쓰기 필사 노트~~ → `v1.1.0` (2026-12-25)
 - 크몽 상품 등록(가격·상품 설명·스크린샷)
 - Windows 실기기에서 설치·자동 업데이트 확인
 

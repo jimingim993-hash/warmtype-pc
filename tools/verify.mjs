@@ -54,7 +54,7 @@ const appJs = read('app/app.js');
 ['function updateMiniBar', 'function applyWidgetPreset', 'function chooseWidgetPreset',
   'function renderUpdate', 'function renderWideSide', 'DESKTOP.onPreset', 'DESKTOP.onUpdate']
   .forEach((s) => ok(appJs.includes(s), 'app.js ' + s));
-ok(/const APP_VERSION = '1\.0\.2'/.test(appJs), 'app.js 버전 1.0.2 (package.json과 같음)');
+ok(/const APP_VERSION = '1\.1\.0'/.test(appJs), 'app.js 버전 1.1.0 (package.json과 같음)');
 ok(/function seededShuffle/.test(appJs) && /seededShuffle\(mine, day \+ ':mine'\)/.test(appJs), '내 문장 날짜별 셔플(seeded Fisher-Yates)');
 /* 엔터로 (덜 쳐도·틀려도) 완료하고 다음 문장 — v1.0.2 */
 ok(/function finishSentence\(kind, opts\)/.test(appJs) && /opts\.early/.test(appJs), '엔터 완료: finishSentence 조기 마침 모드');
@@ -65,6 +65,26 @@ ok(/if \(complete\) \{\s+if \(m\.cpm > st\.bestCpm\)/.test(appJs), '조기 마�
 ok(/jumpToQuote\(added\[0\]\)/.test(appJs) && /jumpToQuote\(modal\.quoteId\)/.test(appJs), '담은·고친 문장부터 바로 연습');
 ok(appJs.includes("const KEY = 'studytype_open_v2_k91f'"), '저장 열쇠 분리 유지');
 ok(!appJs.includes('typing-widget-open'), '원본 폴더를 직접 참조하지 않음');
+/* ── 4b. 책 문장 · 인쇄/따라쓰기 (v1.1.0) ────────────────────────── */
+['id="qPrint"', 'id="printModal"', 'id="printPreview"', 'id="printSheet"', 'id="bookModal"',
+  'id="bookStage"', 'id="bookImport"', 'id="bookOcrFile"', 'id="bookTxtFile"', 'data-filter="book"',
+  'data-pcat="book"', 'data-pmode="trace"', 'data-pmode="copy"', 'data-pmode="both"', 'id="printBookPick"']
+  .forEach((s) => ok(html.includes(s), 'HTML ' + s));
+ok(html.indexOf('id="printSheet"') > html.indexOf('id="toast"') && html.indexOf('id="printSheet"') < html.indexOf('<script src="data.js">'), '인쇄 전용 #printSheet 는 body 바로 아래');
+['.print-modal', '.ps-sheet', '.ps-trace', '.ps-orig', '.ps-writes', '.ps-meta', '.book-stage', '.hl-box', '.book-import', '.bi-row', '@media print', '#printSheet', 'break-inside: avoid', '@page']
+  .forEach((s) => ok(css.includes(s), 'CSS ' + s));
+['function bookSource', "if (filter === 'book')", 'function splitBookLines', 'function openBookModal', 'function saveBookModal', 'function deleteBookItem',
+  'function loadTesseract', 'function cropStageBoxes', 'function ocrSources', 'function runStageSelectionOcr', 'function parseCSV', 'function parseBookCsv',
+  'function parseNotionMd', 'function loadPdfJs', 'function runBookPdf', 'function openBookImport', 'function saveBookImport',
+  'function setQuoteFilter', 'function openPrintModal', 'function refreshPrintModal', 'function printItemHTML', 'function printSheetHTML',
+  'function doPrint', 'function doPDF', 'bookQuotes: []']
+  .forEach((s) => ok(appJs.includes(s), 'app.js ' + s));
+ok(/Tesseract\.js[\s\S]{0,80}cdn\.jsdelivr\.net\/npm\/tesseract\.js@5/.test(appJs.replace(/\n/g, ' ').replace(/\s+/g, ' ')) || appJs.includes('tesseract.js@5.1.1'), 'Tesseract.js CDN 지연 로드');
+ok(appJs.includes('pdfjs-dist@3.11.174'), 'PDF.js CDN 지연 로드');
+ok(appJs.includes("T.createWorker('kor+eng'"), 'OCR 한국어+영어(kor+eng)');
+ok(appJs.includes('break-inside') || css.includes('break-inside: avoid'), '문장 카드 페이지 분할 방지(break-inside)');
+ok(!appJs.includes('upload') && !/fetch\(\s*['"]https:\/\/r\.jina/.test(appJs.slice(appJs.indexOf('function runBookOcr'), appJs.indexOf('function parseCSV'))), '책 문장 사진·파일은 서버로 보내지 않음(브라우저 로컬 처리)');
+
 
 /* ── 5. preload ↔ main IPC 이름 ───────────────────────────────────── */
 const preload = read('electron/preload.js');
@@ -75,6 +95,8 @@ for (const ch of [...new Set(channels)]) {
   const received = new RegExp("(?:handle|on)\\('" + ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + "'");
   ok(received.test(mainJs), 'main 이 받는 채널 ' + ch);
 }
+ok(preload.includes('printPaper') && preload.includes('printPDF') && mainJs.includes("ipcMain.on('print:paper'") && mainJs.includes("ipcMain.handle('print:pdf'"), 'Electron 인쇄·PDF IPC');
+ok(mainJs.includes('printToPDF') && mainJs.includes('showSaveDialog'), 'Electron PDF 저장(printToPDF + 저장 대화상자)');
 for (const ev of ['pin-changed', 'widget:preset', 'update:status', 'win:focused']) {
   ok(preload.includes("'" + ev + "'") && mainJs.includes("'" + ev + "'"), '이벤트 ' + ev);
 }
@@ -94,7 +116,7 @@ ok(!/nodeIntegration: true/.test(mainJs) && /contextIsolation: true/.test(mainJs
 
 /* ── 7. 자동 업데이트 ─────────────────────────────────────────────── */
 const pkg = JSON.parse(read('package.json'));
-ok(pkg.version === '1.0.2', '앱 버전 1.0.2');
+ok(pkg.version === '1.1.0', '앱 버전 1.1.0');
 ok(pkg.productName === '온기 타자' && pkg.build.productName === '온기 타자', '제품명 온기 타자');
 ok(pkg.build.publish[0].repo === 'warmtype-pc', '저장소 이름 warmtype-pc');
 ok(html.includes('온기 타자') && !html.includes('StudyType'), '화면 브랜드 온기 타자');

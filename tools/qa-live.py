@@ -13,7 +13,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 from playwright.sync_api import sync_playwright
 
-ROOT = pathlib.Path('/workspace/work/studytype-pc/app')
+ROOT = pathlib.Path(__file__).resolve().parent.parent / 'app'
 OUT = pathlib.Path('/workspace/downloads')
 PORT = 8899
 

@@ -23,7 +23,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /* ── 가짜 electron ──────────────────────────────────────────────────── */
 const mock = {
-  app: null, ipc: null, sent: [], reloads: 0, quitCalled: false, windows: [], trayMenus: []
+  app: null, ipc: null, sent: [], reloads: 0, quitCalled: false, windows: [], trayMenus: [],
+  prints: [], pdfCalls: [], dialogPath: 'warmtype-print.pdf', dialogCanceled: false
 };
 
 function makeElectron() {
@@ -44,7 +45,9 @@ function makeElectron() {
         on: (ev, fn) => { this.events['wc:' + ev] = fn; },
         once: () => {},
         setWindowOpenHandler: () => {},
-        reload: () => { mock.reloads += 1; }
+        reload: () => { mock.reloads += 1; },
+        print: (opts, cb) => { mock.prints.push(opts || {}); if (cb) cb(true); },
+        printToPDF: (opts) => { mock.pdfCalls.push(opts || {}); return Promise.resolve(Buffer.from('%PDF-1.4 test')); }
       };
     }
     loadFile(f) { this.loaded = f; }
@@ -104,7 +107,7 @@ function makeElectron() {
 
   const app = {
     isPackaged: false,
-    getVersion: () => '1.0.2',
+    getVersion: () => '1.1.0',
     getPath: (k) => (k === 'appData' ? DATA : DATA),
     setPath: () => {},
     setAppUserModelId: () => {},
@@ -126,7 +129,7 @@ function makeElectron() {
     nativeImage: { createFromPath: () => ({ isEmpty: () => false, resize: () => ({ isEmpty: () => false }) }) },
     screen,
     shell: { openExternal: () => Promise.resolve(), openPath: () => Promise.resolve() },
-    dialog: {}
+    dialog: { showSaveDialog: async (_w, opts) => { mock.lastSaveOpts = opts || {}; return mock.dialogCanceled ? { canceled: true } : { canceled: false, filePath: path.join(DATA, mock.dialogPath) }; } }
   };
 }
 
@@ -156,7 +159,7 @@ function stateFile() {
   let win = mock.last;
   let st = await mock.ipc.invoke('widget:state');
   ok(win.opts.width === 460 && win.opts.height === 680, '첫 실행 창 460×680', win.opts);
-  ok(st.preset === 'standard' && st.version === '1.0.2', '상태 표준·v1.0.2', st);
+  ok(st.preset === 'standard' && st.version === '1.1.0', '상태 표준·v1.1.0', st);
   ok(win.opts.resizable === true, '표준에서 자유 리사이즈');
   ok(win.opts.minWidth === 340 && win.opts.minHeight === 420, '최소 340×420', [win.opts.minWidth, win.opts.minHeight]);
   ok(win.top === false, '처음엔 항상 위 꺼짐');
@@ -237,6 +240,28 @@ function stateFile() {
   const win3 = mock.last;
   ok(win3.bounds.x < 1920 && win3.bounds.y < 1080, '화면 밖 좌표는 기본 위치로', win3.bounds);
   ok(win3.bounds.width === 500 && win3.bounds.height === 600, '화면 밖이어도 저장된 크기는 유지', win3.bounds);
+
+  /* ── 10. 인쇄 · PDF 저장 IPC (v1.1.0) ─────────────────────── */
+  mock.prints.length = 0;
+  mock.ipc.send('print:paper');
+  ok(mock.prints.length === 1 && mock.prints[0].printBackground === true && mock.prints[0].pageSize === 'A4',
+    'print:paper → Electron 인쇄 창(A4·배경)', mock.prints);
+  mock.dialogPath = '온기 타자 필사 노트 - 책 문장 2026-12-25.pdf';
+  const pdf = await mock.ipc.invoke('print:pdf', { name: '온기 타자 필사 노트 - 책 문장 2026-12-25.pdf' });
+  ok(pdf && pdf.ok === true && /\.pdf$/.test(pdf.path || ''), 'print:pdf → 저장 파일 성공', pdf);
+  ok(fs.existsSync(pdf.path) && fs.readFileSync(pdf.path, 'utf8').startsWith('%PDF'), 'PDF 파일 내용 기록');
+  ok(mock.pdfCalls.length === 1 && mock.pdfCalls[0].printBackground === true && mock.pdfCalls[0].preferCSSPageSize === true && mock.pdfCalls[0].pageSize === 'A4',
+    'printToPDF 옵션(A4·배경·CSS 페이지 크기)', mock.pdfCalls);
+  const pdf2 = await mock.ipc.invoke('print:pdf', { name: 'x/../evil:name?.pdf' });
+  ok(pdf2 && pdf2.ok === true && !/[\\/:*?"<>|]/.test(path.basename(pdf2.path)), '파일 이름의 금지 문자 정리', pdf2);
+  mock.dialogCanceled = true;
+  const pdf3 = await mock.ipc.invoke('print:pdf', { name: 'cancel.pdf' });
+  ok(pdf3 && pdf3.ok === false && pdf3.canceled === true, '저장 취소 → canceled', pdf3);
+  mock.dialogCanceled = false;
+  mock.dialogPath = 'noext';
+  const pdf4 = await mock.ipc.invoke('print:pdf', { name: '확장자 없는 이름' });
+  ok(pdf4 && pdf4.ok === true && /\.pdf$/.test((mock.lastSaveOpts && mock.lastSaveOpts.defaultPath) || ''), '기본 파일 이름에 .pdf 붙임', mock.lastSaveOpts && mock.lastSaveOpts.defaultPath);
+  ok(/온기 타자 필사 노트 - 책 문장/.test((mock.lastSaveOpts && mock.lastSaveOpts.defaultPath) || '') === false, '기본 이름은 전달받은 이름을 그대로 사용', mock.lastSaveOpts && mock.lastSaveOpts.defaultPath);
 
   console.log(fail ? '\n' + fail + ' FAIL' : '\nmain 로직 ALL PASS');
   fs.rmSync(DATA, { recursive: true, force: true });
