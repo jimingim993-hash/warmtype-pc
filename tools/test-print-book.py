@@ -199,7 +199,7 @@ def run(args):
         html_path = root / 'app' / 'index.html'
     out = pathlib.Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    tag = 'pc-1.1.1' if mode == 'pc' else 'web-2.5.0'
+    tag = 'pc-1.1.1' if mode == 'pc' else 'web-2.5.1'
 
     tmpdir = pathlib.Path(tempfile.mkdtemp(prefix='warmtype-print-' ))
     fx = pathlib.Path(args.fixtures) if args.fixtures else (tmpdir / 'fixtures')
